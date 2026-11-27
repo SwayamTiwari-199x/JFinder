@@ -1,0 +1,16 @@
+# Secrets and local state
+config.toml
+.env
+jfinder.db
+companies.toml
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Packaging
+build/
+dist/
+*.spec.bak
