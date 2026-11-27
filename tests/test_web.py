@@ -79,3 +79,22 @@ def test_refresh_returns_immediately(client):
 
 def test_home_redirects_without_profile(client):
     assert client.get("/").url.path == "/profile"
+
+
+def test_dismissed_job_disappears_from_results(client, seeded):
+    client.post(f"/saved/{seeded['eligible']}", data={"state": "dismissed"})
+    assert "Data Science Intern" not in client.get("/").text
+
+
+def test_resume_upload_without_text_layer_reports_error(client):
+    r = client.post(
+        "/profile/resume",
+        files={"resume": ("cv.pdf", b"%PDF-1.4 scanned junk", "application/pdf")},
+    )
+    assert r.status_code == 200
+    assert "text layer" in r.text
+
+
+def test_resume_upload_requires_a_file(client):
+    r = client.post("/profile/resume", data={})
+    assert r.status_code == 200 and "Choose a PDF" in r.text

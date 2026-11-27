@@ -63,7 +63,9 @@ These would make the project a failure even if it technically runs:
 
 - **Geography:** India + remote only. Every user is assumed to be an Indian resident; no visa
   or work-authorisation logic.
-- **Audience:** BVoc Artificial Intelligence and Data Science students, but open to anyone.
+- **Audience:** any student in India. BVoc AIDS is the starting cohort, not a constraint: the
+  skill taxonomy, the degree enum and the company list are deliberately broad, because a
+  commerce, design or mechanical student needs the same verdict.
 - **Time:** ~11 working days (two milestones plus packaging).
 - **Money:** zero. Free tiers only. No payment card.
 - **No scraping.** ATS public feeds and licensed APIs only.
@@ -182,9 +184,10 @@ Order matters; the LLM is a fallback, not the default.
    - study year: `pre-final|final year|3rd year|third year`
    - remote: `remote|work from home|wfh`
    - stipend: `(?:₹|Rs\.?|INR)\s*([\d,]+)`
-3. **Skills** — matched against `skills.toml`, a curated taxonomy of ~150 AI/DS/software terms
-   with aliases (`ML` → `machine-learning`, `torch` → `pytorch`). Whole-word match on title +
-   description. No LLM here: it would run across the whole corpus for no accuracy gain.
+3. **Skills** — matched against `skills.toml`, a curated taxonomy of ~200 skills with aliases,
+   covering engineering, data, design, marketing, finance, HR, sales, content and core
+   mechanical/electrical/civil engineering. Whole-word match on title + description. No LLM
+   here: it would run across the whole corpus for no accuracy gain.
 4. **LLM fallback** only when degree or graduation year is still unknown and the description is
    non-empty. Strict JSON schema, temperature 0, one retry.
 
@@ -318,8 +321,9 @@ resume parse and LLM fallback; saved/applied toggle.
 
 ## 11. Left to the builder
 
-- The seed company list (`companies.toml`): pick India-based Workday tenants plus AI/DS
-  employers; the author does not have a list.
+- The seed company list (`companies.toml`): pick India-based Workday tenants plus employers
+  across fields; the author does not have a list.
 - Visual design of the five screens.
-- Exact scoring weights within `eligible`.
-- The initial `skills.toml` contents and the full regex set, expanded from real postings in M2.
+- Exact scoring weights within `eligible` (settled: Jaccard over canonical skill ids).
+- The initial `skills.toml` contents and the full regex set, expanded from real postings in M2
+  (settled: ~200 skills across fields, aliases included).

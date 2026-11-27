@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 import uuid
 from datetime import datetime
@@ -26,7 +27,7 @@ from jfinder.ingest.store import insert_raw, load_requirements
 from jfinder.ingest.normalize import normalize_city
 from jfinder.ingest.workday import fetch_workday
 from jfinder.match import evaluate
-from jfinder.models import Flag, Job, Profile, RawJob
+from jfinder.models import Flag, Job, Profile, RawJob, Requirements
 
 BASE = Path(__file__).parent
 DEGREES = [
@@ -123,7 +124,11 @@ def _job_from_row(row) -> Job:
 
 def _results(conn, profile: Profile) -> dict[str, list[tuple[Job, object]]]:
     groups: dict[str, list[tuple[Job, object]]] = {"eligible": [], "borderline": [], "far": []}
-    for row in conn.execute("select * from jobs where active = 1 order by last_seen desc"):
+    for row in conn.execute(
+        "select j.* from jobs j left join saved s on s.job_id = j.id"
+        " where j.active = 1 and (s.state is null or s.state != 'dismissed')"
+        " order by j.last_seen desc"
+    ):
         job = _job_from_row(row)
         verdict = evaluate(job, load_requirements(conn, job.id), profile)
         bucket = "far" if verdict.location_status == "far" else verdict.eligibility
@@ -191,7 +196,7 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
     app.state.last_refresh: dict[str, int] | None = None
 
     def config() -> Config:
-        return Config.from_env(Config.load(app.state.config_path), __import__("os").environ)
+        return Config.from_env(Config.load(app.state.config_path), os.environ)
 
     def client() -> LLMClient:
         return LLMClient(config())

@@ -1,7 +1,9 @@
 <article class="card">
   <div class="card-head">
     <div>
-      <h3><a href="/job/{{ job.id }}">{{ job.title }}</a></h3>
+      <h3>
+        {% if job.id %}<a href="/job/{{ job.id }}">{{ job.title }}</a>{% else %}{{ job.title }}{% endif %}
+      </h3>
       <p class="meta">
         {{ job.company }}
         {% if job.locations %}· {{ job.locations|join(" / ") }}{% endif %}
@@ -22,6 +24,6 @@
   {% endif %}
   <div class="card-foot">
     {% if verdict.score > 0 %}<span class="score">{{ (verdict.score * 100)|round|int }}% skill overlap</span>{% endif %}
-    <a class="btn btn-small" href="/job/{{ job.id }}">See why</a>
+    {% if job.id %}<a class="btn btn-small" href="/job/{{ job.id }}">See why</a>{% endif %}
   </div>
 </article>
