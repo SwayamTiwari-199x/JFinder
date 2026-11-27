@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import sys
 import tomllib
 from functools import lru_cache
 from pathlib import Path
@@ -9,6 +10,22 @@ from pathlib import Path
 def load_taxonomy(path: Path) -> dict[str, list[str]]:
     data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
     return data.get("skills", {})
+
+
+def _default_path() -> Path:
+    candidates = [Path(__file__).resolve().parents[2] / "skills.toml", Path.cwd() / "skills.toml"]
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.insert(0, Path(meipass) / "skills.toml")
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return candidates[0]
+
+
+@lru_cache(maxsize=1)
+def default_taxonomy() -> dict[str, list[str]]:
+    return load_taxonomy(_default_path())
 
 
 @lru_cache(maxsize=8)
