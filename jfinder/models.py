@@ -54,6 +54,7 @@ class Profile:
     graduation_year: int | None = None
     cities: list[str] = field(default_factory=list)
     remote_ok: bool = True
+    experience_years: int = 0
     skills: set[str] = field(default_factory=set)
 
 
