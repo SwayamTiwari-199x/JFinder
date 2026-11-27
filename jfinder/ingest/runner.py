@@ -16,7 +16,9 @@ def deactivate_stale(conn: sqlite3.Connection, now: datetime, days: int = 14) ->
     return cur.rowcount
 
 
-def refresh(conn: sqlite3.Connection, adapters: list[Adapter], now: datetime) -> dict[str, int]:
+def refresh(
+    conn: sqlite3.Connection, adapters: list[Adapter], now: datetime, client=None
+) -> dict[str, int]:
     stats = {"fetched": 0, "inserted": 0, "updated": 0, "errors": 0}
     for adapter in adapters:
         name = getattr(adapter, "__name__", "adapter")
@@ -24,7 +26,7 @@ def refresh(conn: sqlite3.Connection, adapters: list[Adapter], now: datetime) ->
         try:
             raws = adapter()
             for raw in raws:
-                insert_raw(conn, raw, now)
+                insert_raw(conn, raw, now, client)
         except Exception:
             conn.rollback()
             stats["errors"] += 1

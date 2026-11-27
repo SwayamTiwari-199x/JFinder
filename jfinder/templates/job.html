@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ job.title }} · JFinder{% endblock %}
+{% block content %}
+<p><a href="/" class="back">← All matches</a></p>
+
+<article class="detail">
+  <h1>{{ job.title }}</h1>
+  <p class="meta">
+    {{ job.company }}
+    {% if job.locations %}· {{ job.locations|join(" / ") }}{% endif %}
+    {% if job.remote %}· Remote{% endif %}
+  </p>
+
+  <div class="verdict verdict-{{ 'ok' if verdict.eligibility == 'eligible' and verdict.location_status == 'in_scope' else 'maybe' }}">
+    <strong>
+      {% if verdict.location_status == "far" %}Out of reach
+      {% elif verdict.eligibility == "eligible" %}Eligible
+      {% elif verdict.eligibility == "borderline" %}Worth a shot
+      {% else %}We couldn't read the requirements{% endif %}
+    </strong>
+    {% if verdict.flags %}
+    <ul class="flags">
+      {% for flag in verdict.flags %}<li>{{ flag|flag_text }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+
+  <div class="actions">
+    {% if job.apply_url %}
+    <a class="btn" href="{{ job.apply_url }}" target="_blank" rel="noopener noreferrer">Apply on the employer's site</a>
+    {% endif %}
+    <form method="post" action="/saved/{{ job.id }}">
+      <input type="hidden" name="state" value="saved">
+      <button class="btn btn-ghost" type="submit">{{ "Saved" if saved == "saved" else "Save" }}</button>
+    </form>
+    <form method="post" action="/saved/{{ job.id }}">
+      <input type="hidden" name="state" value="applied">
+      <button class="btn btn-ghost" type="submit">{{ "Applied ✓" if saved == "applied" else "Mark applied" }}</button>
+    </form>
+    <form method="post" action="/saved/{{ job.id }}">
+      <input type="hidden" name="state" value="dismissed">
+      <button class="btn btn-ghost" type="submit">Dismiss</button>
+    </form>
+  </div>
+
+  {% if job.stipend_min %}
+  <p class="note">Stipend: ₹{{ "{:,}".format(job.stipend_min) }}{% if job.stipend_max %}–{{ "{:,}".format(job.stipend_max) }}{% endif %} per month</p>
+  {% endif %}
+
+  <div class="description">{{ job.description or "The employer did not publish a description through this feed." }}</div>
+</article>
+{% endblock %}

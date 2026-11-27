@@ -74,7 +74,9 @@ CREATE TABLE IF NOT EXISTS runs (
 
 
 def connect(path: Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(path)
+    # FastAPI runs sync routes and the refresh thread off the main thread; SQLite still
+    # serialises writes itself, and the timeout covers a busy database.
+    conn = sqlite3.connect(path, check_same_thread=False, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn

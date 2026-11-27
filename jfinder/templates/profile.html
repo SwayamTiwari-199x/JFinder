@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Your profile · JFinder{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Your profile</h1>
+    <p class="sub">This is what every verdict is measured against. Nothing is uploaded anywhere.</p>
+  </div>
+</div>
+
+{% if saved %}<p class="ok">Saved. Your matches now use these details.</p>{% endif %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<section class="panel">
+  <h2>Fill it from your resume</h2>
+  <p class="section-hint">A PDF with a text layer. Scanned images have no text to read — export the original instead.</p>
+  <form method="post" action="/profile/resume" enctype="multipart/form-data" class="inline-form">
+    <input type="file" name="resume" accept="application/pdf" required>
+    <button class="btn" type="submit">Read my resume</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Or type it</h2>
+  <form method="post" action="/profile" class="grid-form">
+    <label>Name
+      <input type="text" name="name" value="{{ profile.name }}" placeholder="Your name">
+    </label>
+
+    <label>Degree
+      <select name="degree">
+        {% for value, label in degrees %}
+        <option value="{{ value }}" {{ "selected" if profile.degree == value else "" }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label>Specialisation
+      <input type="text" name="specialisation" value="{{ profile.specialisation }}" placeholder="e.g. Accounting, AIDS, Mechanical">
+    </label>
+
+    <label>Year of study
+      <input type="number" name="year_of_study" min="1" max="5" value="{{ profile.year_of_study or '' }}">
+    </label>
+
+    <label>Graduation year
+      <input type="number" name="graduation_year" min="2000" max="2100" value="{{ profile.graduation_year or '' }}" required>
+    </label>
+
+    <label>Cities you'd work in
+      <input type="text" name="city" value="{{ profile.cities|join(', ') }}" placeholder="Mumbai, Pune">
+    </label>
+
+    <label class="wide">Skills
+      <input type="text" name="skills" value="{{ profile.skills|sort|join(', ') }}" placeholder="Python, SQL, Figma, Tally">
+      <span class="hint">Comma separated. Used to rank matches, never to exclude you.</span>
+    </label>
+
+    <label class="check wide">
+      <input type="checkbox" name="remote_ok" {{ "checked" if profile.remote_ok else "" }}>
+      I'm open to remote internships
+    </label>
+
+    <div class="wide">
+      <button class="btn" type="submit">Save profile</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

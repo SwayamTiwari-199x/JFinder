@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Demo · JFinder{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Synthetic demo</h1>
+    <p class="sub">Three made-up postings, matched against a made-up student. Nothing here is stored or fetched.</p>
+  </div>
+</div>
+
+<p class="note">
+  Demo profile: {{ demo_profile.degree }} {{ demo_profile.specialisation }},
+  graduating {{ demo_profile.graduation_year }}, {{ demo_profile.cities|join(", ") }}.
+</p>
+
+{% for job, verdict in demo_jobs %}
+  {% include "_card.html" %}
+{% endfor %}
+{% endblock %}

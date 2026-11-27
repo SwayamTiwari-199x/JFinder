@@ -1,0 +1,27 @@
+<article class="card">
+  <div class="card-head">
+    <div>
+      <h3><a href="/job/{{ job.id }}">{{ job.title }}</a></h3>
+      <p class="meta">
+        {{ job.company }}
+        {% if job.locations %}· {{ job.locations|join(" / ") }}{% endif %}
+        {% if job.remote %}· Remote{% endif %}
+      </p>
+    </div>
+    <span class="pill pill-{{ 'ok' if verdict.eligibility == 'eligible' and verdict.location_status == 'in_scope' else ('maybe' if verdict.eligibility != 'eligible' else 'far') }}">
+      {% if verdict.location_status == "far" %}Out of reach
+      {% elif verdict.eligibility == "eligible" %}Eligible
+      {% elif verdict.eligibility == "borderline" %}Worth a shot
+      {% else %}Unclear{% endif %}
+    </span>
+  </div>
+  {% if verdict.flags %}
+  <ul class="flags">
+    {% for flag in verdict.flags %}<li>{{ flag|flag_text }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <div class="card-foot">
+    {% if verdict.score > 0 %}<span class="score">{{ (verdict.score * 100)|round|int }}% skill overlap</span>{% endif %}
+    <a class="btn btn-small" href="/job/{{ job.id }}">See why</a>
+  </div>
+</article>

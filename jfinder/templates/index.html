@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Matches · JFinder{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Internships you can actually get</h1>
+    <p class="sub">
+      {{ profile.name or "Your profile" }}
+      {% if profile.degree %}· {{ profile.degree }} {{ profile.specialisation }}{% endif %}
+      {% if profile.cities %}· {{ profile.cities|join(", ") }}{% endif %}
+      {% if profile.graduation_year %}· graduating {{ profile.graduation_year }}{% endif %}
+    </p>
+  </div>
+  <form method="post" action="/refresh">
+    <button class="btn" type="submit">Refresh</button>
+  </form>
+</div>
+
+{% if last %}
+<p class="note">
+  Last refresh: {{ last.fetched }} postings fetched, {{ last.inserted }} new, {{ last.errors }} sources failed.
+</p>
+{% endif %}
+
+<section>
+  <h2>Eligible <span class="count">{{ groups.eligible|length }}</span></h2>
+  <p class="section-hint">Every requirement is stated and you meet all of them.</p>
+  {% for job, verdict in groups.eligible %}
+    {% include "_card.html" %}
+  {% else %}
+    <p class="empty">Nothing yet. Hit Refresh, or paste a job you found yourself.</p>
+  {% endfor %}
+</section>
+
+<section>
+  <h2>Worth a shot <span class="count">{{ groups.borderline|length }}</span></h2>
+  <p class="section-hint">One requirement doesn't fit, or the posting didn't say. Read the flag before you spend an hour applying.</p>
+  {% for job, verdict in groups.borderline %}
+    {% include "_card.html" %}
+  {% else %}
+    <p class="empty">Nothing here.</p>
+  {% endfor %}
+</section>
+
+<section>
+  <h2>Out of reach <span class="count">{{ groups.far|length }}</span></h2>
+  <p class="section-hint">Wrong city, and not remote. Kept so you can see we didn't hide anything.</p>
+  {% for job, verdict in groups.far %}
+    {% include "_card.html" %}
+  {% else %}
+    <p class="empty">Nothing here.</p>
+  {% endfor %}
+</section>
+{% endblock %}

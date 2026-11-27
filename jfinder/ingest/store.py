@@ -4,7 +4,7 @@ import json
 import sqlite3
 from datetime import datetime
 
-from jfinder.extract.rules import extract
+from jfinder.extract.llm import extract_requirements
 from jfinder.extract.skills import default_taxonomy
 from jfinder.ingest.normalize import dedupe_key, normalize_city
 from jfinder.models import RawJob, Requirements
@@ -17,7 +17,9 @@ def _rank(source: str) -> int:
     return _RANK.get(source, 0)
 
 
-def insert_raw(conn: sqlite3.Connection, raw: RawJob, now: datetime) -> int:
+def insert_raw(
+    conn: sqlite3.Connection, raw: RawJob, now: datetime, client=None
+) -> int:
     stamp = now.isoformat()
     city = normalize_city(raw.locations[0]) if raw.locations else ""
     key = dedupe_key(raw.company, raw.title, city)
@@ -64,7 +66,11 @@ def insert_raw(conn: sqlite3.Connection, raw: RawJob, now: datetime) -> int:
         (job_id, raw.source, raw.source_id, raw.apply_url, stamp),
     )
     # Requirements are written on every insert so no job can exist without them.
-    save_requirements(conn, job_id, extract(f"{raw.title}\n{raw.description}", {}, default_taxonomy()))
+    save_requirements(
+        conn,
+        job_id,
+        extract_requirements(f"{raw.title}\n{raw.description}", default_taxonomy(), client),
+    )
     conn.commit()
     return job_id
 

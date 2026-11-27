@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Paste a job · JFinder{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Paste a job</h1>
+    <p class="sub">Found something on a site we don't read? Paste the text and get the same verdict.</p>
+  </div>
+</div>
+
+<form method="post" action="/paste" class="grid-form">
+  <label>Company
+    <input type="text" name="company" placeholder="Acme" required>
+  </label>
+  <label>Job title
+    <input type="text" name="title" placeholder="Data Science Intern" required>
+  </label>
+  <label>City
+    <input type="text" name="city" placeholder="Mumbai">
+  </label>
+  <label>Apply link
+    <input type="url" name="apply_url" placeholder="https://...">
+  </label>
+  <label class="wide">Posting text
+    <textarea name="description" rows="14" placeholder="Paste the whole posting, requirements included."></textarea>
+  </label>
+  <div class="wide">
+    <button class="btn" type="submit">Check this job</button>
+  </div>
+</form>
+{% endblock %}

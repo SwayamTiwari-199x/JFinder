@@ -1,0 +1,81 @@
+def test_setup_get_renders(client):
+    assert client.get("/setup").status_code == 200
+
+
+def test_profile_saves(client, conn):
+    r = client.post(
+        "/profile",
+        data={
+            "name": "A",
+            "degree": "BVOC",
+            "specialisation": "AIDS",
+            "year_of_study": "2",
+            "graduation_year": "2028",
+            "city": "Mumbai, Pune",
+            "remote_ok": "on",
+            "skills": "python, sql",
+        },
+    )
+    assert r.status_code == 200
+    row = conn.execute("select * from profile where id = 1").fetchone()
+    assert row["degree"] == "BVOC" and row["graduation_year"] == 2028
+    assert "pune" in row["cities_json"] and "python" in row["skills_json"]
+
+
+def test_profile_rejects_bad_year(client, conn):
+    r = client.post("/profile", data={"graduation_year": "abc", "year_of_study": "2"})
+    assert r.status_code == 400
+    assert conn.execute("select count(*) c from profile").fetchone()["c"] == 0
+
+
+def test_results_grouped(client, seeded):
+    html = client.get("/").text
+    assert "Eligible" in html and "Worth a shot" in html and "Out of reach" in html
+    assert "Data Science Intern" in html
+    assert "Design Intern" in html
+
+
+def test_flag_text_is_rendered(client, seeded):
+    assert "B.Tech" in client.get("/").text
+
+
+def test_saved_toggles(client, seeded, conn):
+    client.post(f"/saved/{seeded['eligible']}", data={"state": "applied"})
+    row = conn.execute("select state from saved where job_id = ?", (seeded["eligible"],)).fetchone()
+    assert row["state"] == "applied"
+
+
+def test_job_detail_has_apply_link(client, seeded):
+    html = client.get(f"/job/{seeded['eligible']}").text
+    assert "https://acme.example/Data-Science-Intern" in html
+
+
+def test_paste_persists_and_redirects(client, conn):
+    r = client.post(
+        "/paste",
+        data={
+            "company": "X",
+            "title": "AI Intern",
+            "city": "Mumbai",
+            "description": "Python, 2028 batch",
+            "apply_url": "https://x.example/1",
+        },
+    )
+    assert r.status_code == 200
+    assert conn.execute("select count(*) c from job_sources where source = 'paste'").fetchone()["c"] == 1
+    assert conn.execute("select count(*) c from requirements").fetchone()["c"] == 1
+
+
+def test_demo_writes_nothing(client, conn):
+    before = conn.execute("select count(*) c from jobs").fetchone()["c"]
+    r = client.get("/demo")
+    assert r.status_code == 200
+    assert conn.execute("select count(*) c from jobs").fetchone()["c"] == before
+
+
+def test_refresh_returns_immediately(client):
+    assert client.post("/refresh").status_code == 202
+
+
+def test_home_redirects_without_profile(client):
+    assert client.get("/").url.path == "/profile"

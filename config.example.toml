@@ -1,0 +1,10 @@
+# Copy this file to config.toml to get started. config.toml is gitignored.
+# Every field is optional: with no key, JFinder still reads requirements with rules.
+
+llm_provider = "groq"
+llm_base_url = "https://api.groq.com/openai/v1"
+llm_model = "openai/gpt-oss-20b"
+llm_api_key = ""
+default_city = ""
+adzuna_app_id = ""
+adzuna_app_key = ""

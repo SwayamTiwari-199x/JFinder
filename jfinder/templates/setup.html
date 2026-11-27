@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Settings · JFinder{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Settings</h1>
+    <p class="sub">Everything is optional. Without a key the app still reads requirements with rules — you just get more "unclear" verdicts.</p>
+  </div>
+</div>
+
+{% if saved %}<p class="ok">Saved.</p>{% endif %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<section class="panel">
+  <h2>Language model</h2>
+  <form method="post" action="/setup/llm" class="grid-form">
+    <label>Provider
+      <select name="provider">
+        <option value="groq" {{ "selected" if config.llm_provider == "groq" else "" }}>Groq — free, does not train on your data</option>
+        <option value="gemini" {{ "selected" if config.llm_provider == "gemini" else "" }}>Google Gemini — free, trains on your input</option>
+      </select>
+    </label>
+
+    <label>API key
+      <input type="password" name="api_key" value="{{ config.llm_api_key }}" placeholder="paste your key">
+      <span class="hint">Stored in config.toml on this machine only. Get one free at console.groq.com.</span>
+    </label>
+
+    <label>Model
+      <input type="text" name="llm_model" value="{{ config.llm_model }}">
+    </label>
+
+    <label>Base URL
+      <input type="text" name="llm_base_url" value="{{ config.llm_base_url }}">
+    </label>
+
+    <label>Default city
+      <input type="text" name="default_city" value="{{ config.default_city }}" placeholder="Mumbai">
+    </label>
+
+    <div class="wide">
+      <button class="btn" type="submit">Save and test the key</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Company list</h2>
+  {% if companies %}
+  <p class="section-hint">Employers come from <code>companies.toml</code> next to the app. Edit that file to add or remove boards, then refresh.</p>
+  {% else %}
+  <p class="section-hint">No <code>companies.toml</code> yet. Create one with a few Greenhouse, Lever or Workday boards, then refresh.</p>
+  {% endif %}
+  <form method="post" action="/refresh">
+    <button class="btn" type="submit">Refresh now</button>
+  </form>
+  {% if last %}
+  <p class="note">{{ last.fetched }} fetched · {{ last.inserted }} new · {{ last.updated }} updated · {{ last.errors }} failed sources</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Privacy</h2>
+  <p class="section-hint">
+    Outbound requests go only to the job boards you listed and the model provider you configured.
+    There is no server of ours, no account, no telemetry. Delete <code>jfinder.db</code> and the app forgets everything.
+  </p>
+</section>
+{% endblock %}

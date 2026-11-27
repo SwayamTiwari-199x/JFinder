@@ -3,4 +3,5 @@ uvicorn[standard]
 jinja2
 httpx
 pypdf
+python-multipart
 pytest
