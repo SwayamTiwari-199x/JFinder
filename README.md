@@ -68,7 +68,8 @@ If you want the fallback, both options below have a free tier and need no card:
   your resume. Pick Groq if that bothers you.
 
 Paste the key into **Settings**. It is written to `config.toml` beside the app and
-sent only to the provider you chose.
+sent only to the provider you chose. If you would rather keep it out of a file,
+the same values can come from the environment — see `.env.example`.
 
 ## Adding companies
 
