@@ -20,6 +20,7 @@ from jfinder.extract.pdf import NoTextLayer, pdf_text
 from jfinder.extract.rules import extract
 from jfinder.extract.skills import default_taxonomy
 from jfinder.ingest.base import Adapter
+from jfinder.ingest.adzuna import fetch_adzuna
 from jfinder.ingest.greenhouse import fetch_greenhouse
 from jfinder.ingest.lever import fetch_lever
 from jfinder.ingest.runner import refresh
@@ -175,6 +176,13 @@ def _build_adapters(companies_path: Path, config: Config) -> list[Adapter]:
             named(
                 f"lever:{entry['company']}",
                 lambda e=entry: fetch_lever(e["company"], http, e.get("name")),
+            )
+        )
+    if config.adzuna_app_id and config.adzuna_app_key:
+        adapters.append(
+            named(
+                "adzuna",
+                lambda: fetch_adzuna(config.adzuna_app_id, config.adzuna_app_key, http),
             )
         )
     return adapters
@@ -392,6 +400,8 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
         cfg.llm_model = str(form.get("llm_model") or model)
         cfg.llm_api_key = str(form.get("api_key", "")).strip()
         cfg.default_city = str(form.get("default_city", "")).strip()
+        cfg.adzuna_app_id = str(form.get("adzuna_app_id", "")).strip()
+        cfg.adzuna_app_key = str(form.get("adzuna_app_key", "")).strip()
         cfg.save(app.state.config_path)
 
         if cfg.llm_api_key:

@@ -5,7 +5,6 @@ import pytest
 
 from jfinder.config import Config
 from jfinder.extract.llm import LLMClient, extract_requirements, extract_with_llm, parse_resume
-from jfinder.extract.pdf import NoTextLayer, pdf_text
 
 RESUME_JSON = {
     "name": "Swayam",
@@ -27,11 +26,6 @@ def _client(payload: dict, status: int = 200) -> LLMClient:
 
     cfg = Config(llm_api_key="test-key")
     return LLMClient(cfg, httpx.Client(transport=httpx.MockTransport(handler)))
-
-
-def test_no_text_layer_raises():
-    with pytest.raises(NoTextLayer):
-        pdf_text(b"%PDF-1.4 scanned-image-only")
 
 
 def test_resume_parse_returns_profile_fields():

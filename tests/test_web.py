@@ -98,3 +98,28 @@ def test_resume_upload_without_text_layer_reports_error(client):
 def test_resume_upload_requires_a_file(client):
     r = client.post("/profile/resume", data={})
     assert r.status_code == 200 and "Choose a PDF" in r.text
+
+
+def test_settings_save_adzuna_keys(client, tmp_path):
+    client.post(
+        "/setup/llm",
+        data={"provider": "groq", "api_key": "", "adzuna_app_id": "aid", "adzuna_app_key": "akey"},
+    )
+    from jfinder.config import Config
+
+    cfg = Config.load(tmp_path / "config.toml")
+    assert cfg.adzuna_app_id == "aid" and cfg.adzuna_app_key == "akey"
+
+
+def test_adzuna_adapter_only_registers_with_both_keys(tmp_path):
+    from jfinder.app import _build_adapters
+    from jfinder.config import Config
+
+    companies = tmp_path / "companies.toml"
+    companies.write_text('[[greenhouse]]\ntoken = "acme"\n', encoding="utf-8")
+
+    without = _build_adapters(companies, Config())
+    assert [a.__name__ for a in without] == ["greenhouse:acme"]
+
+    with_keys = _build_adapters(companies, Config(adzuna_app_id="id", adzuna_app_key="key"))
+    assert "adzuna" in [a.__name__ for a in with_keys]

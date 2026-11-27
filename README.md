@@ -97,7 +97,9 @@ A board that 404s is logged in `runs` and skipped; it never aborts the refresh.
 
 - **Workday** descriptions are fetched per posting, capped at 15 per company per
   refresh, because the list endpoint does not include them.
-- **Adzuna** is not implemented yet. The config fields exist; the adapter does not.
+- **Adzuna** is optional and off until you add a free app ID and key in Settings.
+  It adds employers that don't run a public ATS board; when the same posting also
+  appears on an employer board, the employer's apply link wins.
 - Requirements that are not stated in the posting stay unknown. That is a feature.
 - India-only, remote included. There is no visa or work-authorisation logic.
 - v1 does not auto-apply, write cover letters, send alerts, rewrite your resume,

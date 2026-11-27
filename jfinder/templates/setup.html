@@ -38,6 +38,15 @@
       <input type="text" name="default_city" value="{{ config.default_city }}" placeholder="Mumbai">
     </label>
 
+    <label>Adzuna app ID
+      <input type="text" name="adzuna_app_id" value="{{ config.adzuna_app_id }}" placeholder="optional">
+    </label>
+
+    <label>Adzuna app key
+      <input type="password" name="adzuna_app_key" value="{{ config.adzuna_app_key }}" placeholder="optional">
+      <span class="hint">Free at developer.adzuna.com. Adds non-ATS employers; employer links still win.</span>
+    </label>
+
     <div class="wide">
       <button class="btn" type="submit">Save and test the key</button>
     </div>
