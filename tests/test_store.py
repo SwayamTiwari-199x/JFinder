@@ -51,7 +51,9 @@ def test_same_source_id_updates_instead_of_duplicating(conn, now):
 
 def test_requirements_round_trip(conn, now):
     job_id = insert_raw(conn, _raw(), now)
-    save_requirements(conn, job_id, Requirements(degree_types={"BVOC"}, grad_years={2028}, skills={"python"}))
+    save_requirements(
+        conn, job_id, Requirements(degree_types={"BVOC"}, grad_years={2028}, skills={"python"})
+    )
     req = load_requirements(conn, job_id)
     assert req.degree_types == {"BVOC"} and req.grad_years == {2028} and req.skills == {"python"}
 

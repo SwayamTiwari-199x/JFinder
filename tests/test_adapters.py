@@ -72,8 +72,16 @@ def test_workday_drops_non_india_and_non_intern():
             json={
                 "total": 2,
                 "jobPostings": [
-                    {"title": "Data Science Intern", "externalPath": "/a", "locationsText": "London, UK"},
-                    {"title": "Staff Engineer", "externalPath": "/b", "locationsText": "Pune, India"},
+                    {
+                        "title": "Data Science Intern",
+                        "externalPath": "/a",
+                        "locationsText": "London, UK",
+                    },
+                    {
+                        "title": "Staff Engineer",
+                        "externalPath": "/b",
+                        "locationsText": "Pune, India",
+                    },
                 ],
             },
         )

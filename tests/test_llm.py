@@ -47,7 +47,9 @@ def test_llm_fills_only_what_rules_missed():
     req = extract_requirements(
         "Marketing intern. Open to any graduate.",
         {},
-        _client({"degree_types": ["BSC"], "grad_years": [2028], "exp_years": None, "remote": False}),
+        _client(
+            {"degree_types": ["BSC"], "grad_years": [2028], "exp_years": None, "remote": False}
+        ),
     )
     assert req.degree_types == {"ANY"}  # rules saw "any graduate"; LLM's BSC is ignored
     assert req.grad_years == {2028}  # rules found nothing; LLM filled it
@@ -63,6 +65,7 @@ def test_bad_key_raises_with_status():
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(401, json={"error": "bad key"})
 
-    client = LLMClient(Config(llm_api_key="bad"), httpx.Client(transport=httpx.MockTransport(handler)))
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+    client = LLMClient(Config(llm_api_key="bad"), http)
     with pytest.raises(httpx.HTTPStatusError):
         client.complete_json("s", "u")

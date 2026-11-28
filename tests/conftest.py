@@ -76,9 +76,13 @@ def seeded(conn: sqlite3.Connection, now: datetime):
     borderline = add("Graduate Engineer Trainee", "Mumbai", "ENGINEERING_UG", 2028)
     far = add("Design Intern", "London", "ANY", 2028)
 
-    save_requirements(conn, eligible, Requirements(degree_types={"ANY"}, grad_years={2028}, skills={"python"}))
     save_requirements(
-        conn, borderline, Requirements(degree_types={"ENGINEERING_UG"}, grad_years={2028}, skills={"c"})
+        conn, eligible, Requirements(degree_types={"ANY"}, grad_years={2028}, skills={"python"})
+    )
+    save_requirements(
+        conn,
+        borderline,
+        Requirements(degree_types={"ENGINEERING_UG"}, grad_years={2028}, skills={"c"}),
     )
     save_requirements(conn, far, Requirements(degree_types={"ANY"}, grad_years={2028}))
     return {"eligible": eligible, "borderline": borderline, "far": far}

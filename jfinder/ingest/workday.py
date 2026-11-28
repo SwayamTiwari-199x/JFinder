@@ -55,7 +55,7 @@ def fetch_workday(
 
         path = p.get("externalPath", "")
         description = ""
-        # The list endpoint carries no description; fetch the detail for the few that survive filtering.
+        # List endpoint has no description; fetch details only for survivors.
         if path and details_used < max_details:
             details_used += 1
             detail = http.get(f"{host}/wday/cxs/{tenant}/{site}{path}")

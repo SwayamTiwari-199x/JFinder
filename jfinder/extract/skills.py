@@ -29,7 +29,9 @@ def default_taxonomy() -> dict[str, list[str]]:
 
 
 @lru_cache(maxsize=8)
-def _compiled(taxonomy_key: tuple[tuple[str, tuple[str, ...]], ...]) -> list[tuple[str, re.Pattern]]:
+def _compiled(
+    taxonomy_key: tuple[tuple[str, tuple[str, ...]], ...],
+) -> list[tuple[str, re.Pattern]]:
     out = []
     for skill_id, aliases in taxonomy_key:
         terms = {skill_id, *aliases}

@@ -19,13 +19,13 @@ from jfinder.extract.llm import LLMClient, parse_resume
 from jfinder.extract.pdf import NoTextLayer, pdf_text
 from jfinder.extract.rules import extract
 from jfinder.extract.skills import default_taxonomy
-from jfinder.ingest.base import Adapter
 from jfinder.ingest.adzuna import fetch_adzuna
+from jfinder.ingest.base import Adapter
 from jfinder.ingest.greenhouse import fetch_greenhouse
 from jfinder.ingest.lever import fetch_lever
+from jfinder.ingest.normalize import normalize_city
 from jfinder.ingest.runner import refresh
 from jfinder.ingest.store import insert_raw, load_requirements
-from jfinder.ingest.normalize import normalize_city
 from jfinder.ingest.workday import fetch_workday
 from jfinder.match import evaluate
 from jfinder.models import Flag, Job, Profile, RawJob, Requirements
@@ -220,7 +220,9 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
         profile = _load_profile(conn)
         if not profile.degree or not profile.graduation_year:
             return RedirectResponse("/profile", status_code=303)
-        return render(request, "index.html", groups=_results(conn, profile), last=app.state.last_refresh)
+        return render(
+            request, "index.html", groups=_results(conn, profile), last=app.state.last_refresh
+        )
 
     @app.get("/profile", response_class=HTMLResponse)
     def profile_page(request: Request, saved: int = 0, error: str = ""):
@@ -351,7 +353,6 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
                 name="Demo student", degree="BVOC", specialisation="AIDS",
                 year_of_study=2, graduation_year=2028, cities=["mumbai"], skills={"python", "sql"},
             )
-        from jfinder.models import Requirements
 
         samples = [
             (

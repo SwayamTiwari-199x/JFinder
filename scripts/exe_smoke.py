@@ -86,7 +86,8 @@ def main() -> int:
 
         base = f"http://127.0.0.1:{port}"
         with httpx.Client(timeout=60, follow_redirects=True) as http:
-            print("GET / ->", http.get(base + "/").status_code, "(redirects to /profile when empty)")
+            home = http.get(base + "/")
+            print("GET / ->", home.status_code, "(redirects to /profile when empty)")
             http.post(
                 base + "/profile",
                 data={

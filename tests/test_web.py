@@ -62,7 +62,8 @@ def test_paste_persists_and_redirects(client, conn):
         },
     )
     assert r.status_code == 200
-    assert conn.execute("select count(*) c from job_sources where source = 'paste'").fetchone()["c"] == 1
+    pasted = conn.execute("select count(*) c from job_sources where source = 'paste'").fetchone()
+    assert pasted["c"] == 1
     assert conn.execute("select count(*) c from requirements").fetchone()["c"] == 1
 
 
