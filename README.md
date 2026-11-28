@@ -74,7 +74,10 @@ the same values can come from the environment — see `.env.example`.
 ## Adding companies
 
 `companies.toml` lists the job boards to poll. It is seeded from
-`companies.seed.toml` on first run; edit your copy freely. Three shapes:
+`companies.seed.toml` on first run; edit your copy freely. The shipped seed holds
+15 Greenhouse boards, each verified live to have India internships —
+see `companies.seed.notes.md` for how they were found and what was left out.
+Three shapes:
 
 ```toml
 [[workday]]

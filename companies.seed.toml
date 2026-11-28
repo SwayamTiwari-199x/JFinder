@@ -1,0 +1,69 @@
+# Starter list of employer job boards JFinder can read without any API key.
+#
+# Every entry below was checked live on 2026-11-28 and returned at least one
+# India internship posting from the employer's own public job board API.
+# No scraping: these are the same endpoints the employers' own careers pages call.
+#
+# To add a company, copy one block and change the token. Greenhouse tokens are the
+# last path segment of https://boards.greenhouse.io/<token>.
+# See companies.seed.notes.md for how these were found and what was left out.
+
+[[greenhouse]]
+token = "instawork"
+name = "Instawork"
+
+[[greenhouse]]
+token = "landor"
+name = "Landor"
+
+[[greenhouse]]
+token = "cloudsek"
+name = "CloudSEK"
+
+[[greenhouse]]
+token = "enterpret"
+name = "Enterpret"
+
+[[greenhouse]]
+token = "hackerrank"
+name = "HackerRank"
+
+[[greenhouse]]
+token = "karya"
+name = "Karya"
+
+[[greenhouse]]
+token = "bitgo"
+name = "BitGo"
+
+[[greenhouse]]
+token = "fourkites"
+name = "FourKites"
+
+[[greenhouse]]
+token = "freshprints"
+name = "Fresh Prints"
+
+[[greenhouse]]
+token = "globalizationpartners"
+name = "G-P"
+
+[[greenhouse]]
+token = "prodigal"
+name = "Prodigal"
+
+[[greenhouse]]
+token = "sonicwall"
+name = "SonicWall"
+
+[[greenhouse]]
+token = "syndigo"
+name = "Syndigo"
+
+[[greenhouse]]
+token = "woolpert"
+name = "Woolpert"
+
+[[greenhouse]]
+token = "groww"
+name = "Groww"
