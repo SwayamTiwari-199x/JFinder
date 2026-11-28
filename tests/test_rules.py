@@ -46,6 +46,18 @@ def test_single_stipend():
     assert extract("You get ₹25,000 per month", {}, {}).stipend_min == 25000
 
 
+def test_ordinary_words_containing_rs_are_not_stipends():
+    # "others," used to match the money regex as "rs," and crash on int("").
+    text = "Backed by Y Combinator and others, we are looking for talent."
+    r = extract(text, {}, {})
+    assert (r.stipend_min, r.stipend_max) == (None, None)
+    assert extract("40 hours, 5 years, 12 users", {}, {}).stipend_min is None
+
+
+def test_currency_word_needs_a_word_boundary():
+    assert extract("others 500 rupees", {}, {}).stipend_min is None
+
+
 def test_experience_and_remote():
     r = extract("2-3 years of experience, remote role", {}, {})
     assert r.exp_years == 3 and r.remote is True

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import logging
 import sqlite3
 from datetime import datetime, timedelta
 
 from jfinder.ingest.base import Adapter
 from jfinder.ingest.store import insert_raw
+
+logger = logging.getLogger(__name__)
 
 
 def deactivate_stale(conn: sqlite3.Connection, now: datetime, days: int = 14) -> int:
@@ -28,6 +31,7 @@ def refresh(
             for raw in raws:
                 insert_raw(conn, raw, now, client)
         except Exception:
+            logger.warning("source %s failed", name, exc_info=True)
             conn.rollback()
             stats["errors"] += 1
             conn.execute(

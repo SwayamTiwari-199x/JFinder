@@ -33,8 +33,8 @@ _FRESHER = re.compile(r"\bfreshers?\b|no\s+(?:prior\s+)?experience", re.I)
 
 _REMOTE = re.compile(r"\bremote\b|work\s+from\s+home|\bwfh\b", re.I)
 
-_MONEY = re.compile(r"(?:₹|rs\.?|inr)\s*([\d,]+)", re.I)
-_MONEY_RANGE = re.compile(r"\s*(?:-|–|to)\s*(?:₹|rs\.?|inr)?\s*([\d,]+)", re.I)
+_MONEY = re.compile(r"(?:₹|\brs\.?|\binr)\s*(\d[\d,]*)", re.I)
+_MONEY_RANGE = re.compile(r"\s*(?:-|–|to)\s*(?:₹|\brs\.?|\binr)?\s*(\d[\d,]*)", re.I)
 
 
 def _number(s: str) -> int:
