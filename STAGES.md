@@ -3,7 +3,8 @@
 Where the project actually stands. A box is only ticked when there is evidence
 named next to it. Unticked means not done, not "probably fine".
 
-Last updated: 2026-11-28.
+`PROTOCOL.md` defines how a stage is entered, reviewed, tested and gated. This
+file records the result. Last updated: 2026-11-28.
 
 ---
 
@@ -78,6 +79,7 @@ Last updated: 2026-11-28.
 - [x] `KNOWLEDGE.md` — known and unknown, in two lists
 - [x] `ISSUES.md` — tracker of record
 - [x] `STAGES.md` — this file
+- [x] `PROTOCOL.md` — stage gates, review checklist, rollback
 - [x] Design spec and 14-task plan in `docs/superpowers/`
 - [ ] `GLOSSARY.md` — **J-013**
 - [x] `docs/agents/issue-tracker.md` corrected — J-017
@@ -86,13 +88,26 @@ Last updated: 2026-11-28.
 - [x] Pushed to `main`, working tree clean
 - [ ] A student other than the author has installed and used it — **not attempted**
 
+## S9 · Process and CI
+- [x] `PROTOCOL.md` — per-stage review → test → gate → record loop
+- [x] `pyproject.toml` — one config for lint, tests and coverage
+- [x] `requirements-dev.txt` — pinned gate tools
+- [x] `ruff check .` green at line-length 100
+- [x] Coverage gate set at 85%; measured 92% before the gate was added
+- [x] CI workflow: lint → test → build → artifact
+- [x] Tag-triggered release workflow
+- [x] PR template with the stage gate checklist
+- [ ] First CI run observed on GitHub after push — **cannot be verified locally**
+- [ ] Branch protection enabled on `main` — **blocked**, `gh` is the work account
+
 ---
 
 ## Next, in order
 
-1. **J-017, J-013** — the docs are one commit from being consistent.
-2. **J-007** — prefill the city; small and visible.
-3. **J-015** — show why a source failed; the logging already exists.
-4. **J-001** — a free Adzuna key widens coverage more than anything else.
-5. **J-006** — Workday only becomes worth it with server-side location filtering.
-6. **S8** — get one real student to run it. Everything above is theory until then.
+1. **S9 gate** — watch the first Actions run; if red, fix before any other work.
+2. **J-013** — `GLOSSARY.md` so the agent docs stop pointing at a missing file.
+3. **J-007** — prefill the city; small and visible.
+4. **J-015** — show why a source failed; the logging already exists.
+5. **J-001** — a free Adzuna key widens coverage more than anything else.
+6. **J-006** — Workday only becomes worth it with server-side location filtering.
+7. **S8** — get one real student to run it. Everything above is theory until then.
