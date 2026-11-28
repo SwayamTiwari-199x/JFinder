@@ -22,13 +22,27 @@ stderr — the push still succeeds.
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -q                 # full suite, no network
+.venv\Scripts\python.exe -m ruff check .               # lint gate
+.venv\Scripts\python.exe -m pytest --cov=jfinder --cov-fail-under=85   # test gate
 .venv\Scripts\python.exe -m jfinder                   # run from source
 .venv\Scripts\python.exe -m PyInstaller --noconfirm jfinder.spec   # build EXE
-.venv\Scripts\python.exe scripts\exe_smoke.py         # verify the frozen build
+.venv\Scripts\python.exe scripts\exe_smoke.py         # release gate (manual, network)
 ```
+
+Install the gate tools with `uv pip install --python .venv\Scripts\python.exe -r
+requirements-dev.txt`. CI installs the same file and runs the same commands.
 
 Build output: `dist/JFinder/JFinder.exe` (onedir). Data files land in
 `dist/JFinder/_internal/`, not beside the exe.
+
+## CI
+
+| Workflow | Trigger | Checks |
+|---|---|---|
+| `.github/workflows/ci.yml` | push / PR to `main` | `lint`, `test`, `build` (in that order) + artifact |
+| `.github/workflows/release.yml` | tag `v*` | same gates, then publishes `JFinder-windows.zip` |
+
+`.github/pull_request_template.md` asks for the stage, gate results and evidence.
 
 ## Configuration
 
@@ -107,6 +121,9 @@ Gemini's free tier trains on submitted input. Groq is the default for that reaso
 | `tests/` | 94 tests, fixtures in `conftest.py` |
 | `jfinder.spec` | PyInstaller onedir build |
 | `scripts/exe_smoke.py` | verifies the frozen build end to end |
+| `pyproject.toml` | ruff, pytest and coverage settings |
+| `requirements-dev.txt` | pinned lint/test/build tools |
+| `.github/workflows/` | CI and release pipelines |
 
 ## Documents
 
@@ -114,11 +131,13 @@ Gemini's free tier trains on submitted input. Groq is the default for that reaso
 |---|---|
 | `README.md` | how to install and use it |
 | `RULE.md` | what must never be broken |
+| `PROTOCOL.md` | how each stage is reviewed, tested and gated |
 | `KNOWLEDGE.md` | what is known, and what is still unknown |
 | `ISSUES.md` | open defects and their status |
 | `STAGES.md` | what is finished, what is next |
 | `GLOSSARY.md` | — does not exist yet |
 | `docs/superpowers/specs/2026-11-27-jfinder-design.md` | the design spec |
 | `docs/superpowers/plans/2026-11-27-jfinder.md` | the 14-task plan and its deviations |
+| `docs/superpowers/plans/2026-11-28-stage-gated-delivery.md` | this CI/protocol plan |
 | `docs/research/free-stack-nov-2026.md` | free-tier research |
 | `docs/agents/*.md` | agent workflow notes (partly stale) |

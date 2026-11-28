@@ -101,6 +101,36 @@ correct but unproven on real files.
 
 **Closes when:** a handful of real resumes are run through `/profile/resume`.
 
+### J-018 — CI has never run on GitHub
+`OPEN`
+
+`.github/workflows/ci.yml` parses and its three commands are green locally, but
+no Actions run has been observed. Until it runs, the pipeline is written code,
+not evidence.
+
+**Closes when:** a pushed commit shows `lint`, `test` and `build` all green in
+Actions, with the build artifact present.
+
+### J-019 — The release workflow has never published an artefact
+`OPEN`
+
+`.github/workflows/release.yml` runs the same gates on a `v*` tag, then zips and
+publishes the onedir build. The tag path, zip step and release upload are
+untested.
+
+**Closes when:** one tagged release has been published and the downloaded zip
+passes `scripts/exe_smoke.py` on a fresh copy.
+
+### J-020 — Branch protection is not enabled on `main`
+`OPEN`
+
+The gate cannot be enforced by GitHub until protection is set in the repo's
+settings. It cannot be set from this directory because `gh` is authenticated as
+the work account (`TZM-Swayam`), so commands here would target the wrong repo.
+
+**Closes when:** `main` requires the `lint`, `test` and `build` checks before a
+pull request can merge. Needs an admin in a browser or a personal `gh` login.
+
 ### J-014 — UI is accepted but disliked
 `ACCEPTED` for now, at the owner's request.
 

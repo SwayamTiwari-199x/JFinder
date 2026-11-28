@@ -118,6 +118,20 @@ python -m pytest
 Tests never touch the network: adapters run against `httpx.MockTransport`, and the
 LLM client is mocked the same way.
 
+### If you are contributing
+
+The same three gates run locally and in CI:
+
+```powershell
+python -m pip install -r requirements-dev.txt
+python -m ruff check .
+python -m pytest --cov=jfinder --cov-fail-under=85
+```
+
+Every push and pull request to `main` runs these plus a PyInstaller build. A `v*`
+tag publishes the EXE as a release. `PROTOCOL.md` defines the review → test →
+gate → record loop that each stage follows; a red gate blocks the next stage.
+
 ## Project documents
 
 If you are changing this code rather than using it:
@@ -125,6 +139,7 @@ If you are changing this code rather than using it:
 | File | Answers |
 |---|---|
 | `RULE.md` | what must never be broken, and the harm if it is |
+| `PROTOCOL.md` | how a stage is reviewed, tested, gated and recorded |
 | `REFERENCE.md` | endpoints, commands, config keys, file map |
 | `KNOWLEDGE.md` | what is verified, and what is still unknown |
 | `ISSUES.md` | open defects and their status |

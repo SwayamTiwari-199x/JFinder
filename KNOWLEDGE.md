@@ -39,6 +39,8 @@ Last updated: 2026-11-28.
 ## Verification status
 
 - **94 tests pass, no network.** Adapters use fixtures and `httpx.MockTransport`.
+- Coverage is **92%** with an enforced floor of 85% (`--cov-fail-under=85`).
+- `ruff check .` is clean at line-length 100 with rules E, F, W and I.
 - The frozen EXE was verified end to end on 2026-11-28: a fresh copy seeds
   `companies.toml`, accepts a profile, and refreshes **32 postings from 15 boards
   with 0 failed sources**.
@@ -83,6 +85,11 @@ Each of these is a real gap. None should be described as working.
 - **No real resume PDF has been parsed.** Tests use a synthetic PDF built with
   `pypdf`. Real resumes — two-column, scanned, image-only, heavy fonts — are
   untested. (J-016)
+- **CI has never run on GitHub.** The workflows were authored, their YAML parses,
+  and the same commands are green locally, but no Actions run has been observed.
+  (J-018)
+- **The release workflow has never published an artefact.** The `v*` tag path and
+  its zip step are untested end to end. (J-019)
 
 ## Accuracy, unmeasured
 
@@ -114,6 +121,9 @@ Each of these is a real gap. None should be described as working.
   is untested; PyInstaller bundles most of it but this was not proven.
 - **Whether Windows Firewall prompts** for the unsigned exe's outbound requests
   is unconfirmed.
+- **Branch protection on `main` is not enabled.** It needs an admin action on
+  GitHub and cannot be set from this directory while `gh` is the work account.
+  (J-020)
 
 ## Design tension, unresolved
 
