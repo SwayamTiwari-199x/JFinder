@@ -49,6 +49,22 @@ def test_workday_paginates_until_total():
     assert len(jobs) == 25
 
 
+def test_workday_stops_at_max_pages():
+    # A tenant reporting thousands of postings must not be paged to exhaustion.
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        calls.append(body["offset"])
+        offset = body["offset"]
+        page = [_posting(i) for i in range(offset, offset + 20)]
+        return httpx.Response(200, json={"total": 2000, "jobPostings": page})
+
+    with _client(handler) as http:
+        fetch_workday("acme", "wd3", "Careers", http, max_details=0, max_pages=3)
+    assert calls == [0, 20, 40]
+
+
 def test_workday_drops_non_india_and_non_intern():
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(

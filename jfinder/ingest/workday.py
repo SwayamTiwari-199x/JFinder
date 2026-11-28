@@ -20,14 +20,17 @@ def fetch_workday(
     search: str = "intern",
     limit: int = 20,
     max_details: int = 15,
+    max_pages: int = 10,
 ) -> list[RawJob]:
     host = f"https://{tenant}.{wd}.myworkdayjobs.com"
     url = f"{host}/wday/cxs/{tenant}/{site}/jobs"
     company = company or tenant
 
     postings: list[dict] = []
-    offset, total = 0, None
-    while total is None or offset < total:
+    offset, total, pages = 0, None, 0
+    # One page costs ~3.6s and Workday 429s on bursts, so a big tenant (Accenture
+    # reports 2,000 intern postings) must not be paged to exhaustion.
+    while (total is None or offset < total) and pages < max_pages:
         resp = http.post(
             url,
             json={"appliedFacets": {}, "limit": limit, "offset": offset, "searchText": search},
@@ -40,6 +43,7 @@ def fetch_workday(
             break
         postings.extend(page)
         offset += limit
+        pages += 1
 
     jobs: list[RawJob] = []
     details_used = 0

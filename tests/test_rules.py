@@ -58,6 +58,40 @@ def test_currency_word_needs_a_word_boundary():
     assert extract("others 500 rupees", {}, {}).stipend_min is None
 
 
+def test_extract_never_raises_on_hostile_text():
+    # Posting text is untrusted: a crash here silently kills a whole board.
+    hostile = [
+        "",
+        " ",
+        "others,",
+        "hours, years, customers, servers, users, partners, numbers,",
+        "rs, rs. rs, ₹, INR , inr, Rs.",
+        "₹",
+        "Rs.",
+        "₹,",
+        "1,2,3",
+        "₹999999999999999999999999",
+        "10,000 -",
+        "- 5,000",
+        "rs 0",
+        "₹1,00,000 to ₹2,00,000",
+        "₹ 1 , 2 , 3",
+        "Stipend: ₹\n\n\t15,000",
+        "🔥💸 ₹25,000/mo — apply now 🚀",
+        "2028 2027 2026 2025 batch",
+        "0 years, 99+ years",
+        "₹" * 500,
+        "rs " * 500,
+        "a" * 10_000,
+    ]
+    for text in hostile:
+        r = extract(text, {}, {})
+        assert r.stipend_min is None or isinstance(r.stipend_min, int)
+        assert r.stipend_max is None or isinstance(r.stipend_max, int)
+        if r.stipend_min is not None and r.stipend_max is not None:
+            assert r.stipend_min <= r.stipend_max
+
+
 def test_experience_and_remote():
     r = extract("2-3 years of experience, remote role", {}, {})
     assert r.exp_years == 3 and r.remote is True
