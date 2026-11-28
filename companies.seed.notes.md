@@ -21,7 +21,7 @@ returned at least one posting that is both an internship and located in India.
 | Valid boards (HTTP 200) | 1,362 |
 | Boards with India internships | **15** |
 | Lever tokens found | 0 |
-| Workday boards verified | 0 |
+| Workday boards verified | 0 (2 reachable, 0 India internships) |
 
 All 15 shipped boards are Greenhouse. They are ordinary employers, not an
 India-only list, because the filter is the posting's location, not the company.
@@ -30,9 +30,13 @@ India-only list, because the filter is the posting's location, not the company.
 
 - **Workday.** Eight real Workday tenants were found on employers' careers pages
   (Accenture, Citi, Intel, Mastercard, Micron, Target, BrowserStack, Workday
-  itself), but `myworkdayjobs.com` answered **HTTP 429** for every one, even when
-  probed one at a time with a 4-second gap. Not shipped rather than shipped
-  unverified. Re-check later with the command below.
+  itself). Re-checked on 2026-11-28 with a page cap: Accenture and Intel answered,
+  but both returned **0 India internships** in the first 200 postings, and the
+  other six returned **HTTP 429** even sequentially with 6-second gaps.
+  Accenture alone reports 2,000 intern postings and accepts only 20 per page at
+  ~3.6 s each, so reading it fully would take ~6 minutes and trip the 429.
+  Workday needs server-side location filtering before it is worth shipping —
+  see `ISSUES.md` J-005 and J-006. Nothing here is shipped unverified.
 - **Lever.** The Common Crawl index held only one Lever URL, so there was nothing
   to verify.
 - **Guessed tokens.** 85 hand-guessed Greenhouse/Lever tokens were tried first;

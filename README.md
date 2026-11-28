@@ -118,6 +118,19 @@ python -m pytest
 Tests never touch the network: adapters run against `httpx.MockTransport`, and the
 LLM client is mocked the same way.
 
+## Project documents
+
+If you are changing this code rather than using it:
+
+| File | Answers |
+|---|---|
+| `RULE.md` | what must never be broken, and the harm if it is |
+| `REFERENCE.md` | endpoints, commands, config keys, file map |
+| `KNOWLEDGE.md` | what is verified, and what is still unknown |
+| `ISSUES.md` | open defects and their status |
+| `STAGES.md` | what is finished and what is next |
+| `companies.seed.notes.md` | how the starter company list was built |
+
 ## Privacy, plainly
 
 Outbound requests go to the job boards in `companies.toml` and, only if you set a

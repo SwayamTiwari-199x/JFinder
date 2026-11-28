@@ -4,14 +4,15 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 ## Status
 
-The repo exists at `github.com/SwayamTiwari-199x/JFinder`, created under the personal account. The local directory is not yet a git repository; initialise it with the personal alias:
+The repo exists at `github.com/SwayamTiwari-199x/JFinder`, created under the personal account, and the local directory **is** a git repository on `main` with the remote already configured:
 
 ```bash
-git init -b main
-git remote add origin git@github.com-personal:SwayamTiwari-199x/JFinder.git
+git remote -v   # origin  git@github.com-personal:SwayamTiwari-199x/JFinder.git
 ```
 
 The `gh` CLI is still authenticated as the work account (`TZM-Swayam`). Do not run `gh issue`, `gh pr` or `gh repo` here until it is switched to the personal account or `GH_TOKEN` holds a personal token — otherwise the work lands in the wrong place. `git` itself needs no switching: `github.com-personal` uses the personal SSH key and the global identity is already personal.
+
+**Until `gh` is switched, `ISSUES.md` at the repo root is the tracker of record.**
 
 ## Conventions
 
