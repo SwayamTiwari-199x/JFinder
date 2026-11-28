@@ -1,0 +1,40 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Lint
+        run: python -m ruff check .
+      - name: Test
+        run: python -m pytest --cov=jfinder --cov-fail-under=85 --cov-report=term
+      - name: Build EXE
+        run: python -m PyInstaller --noconfirm jfinder.spec
+      - name: Verify build artefacts
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'dist/JFinder/JFinder.exe')) { throw 'Missing dist/JFinder/JFinder.exe' }
+          if (-not (Test-Path 'dist/JFinder/_internal/companies.seed.toml')) {
+            throw 'Missing bundled companies.seed.toml'
+          }
+      - name: Zip the onedir build
+        shell: pwsh
+        run: Compress-Archive -Path 'dist/JFinder/*' -DestinationPath 'JFinder-windows.zip'
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: JFinder-windows.zip
+          generate_release_notes: true
