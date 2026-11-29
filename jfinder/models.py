@@ -18,6 +18,19 @@ class RawJob:
 
 
 @dataclass
+class Service:
+    id: str
+    kind: str = "openai"
+    label: str = ""
+    base_url: str = ""
+    api_key: str = ""
+    selected_model: str = ""
+    allow_paid: bool = False
+    key_state: str = "not checked"
+    checked_at: str = ""
+
+
+@dataclass
 class Job:
     company: str
     title: str
