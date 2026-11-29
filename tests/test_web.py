@@ -113,14 +113,62 @@ def test_settings_save_adzuna_keys(client, tmp_path):
 
 
 def test_adzuna_adapter_only_registers_with_both_keys(tmp_path):
-    from jfinder.app import _build_adapters
+    import httpx
+
     from jfinder.config import Config
+    from jfinder.ingest.sources import build_sources
 
     companies = tmp_path / "companies.toml"
     companies.write_text('[[greenhouse]]\ntoken = "acme"\n', encoding="utf-8")
 
-    without = _build_adapters(companies, Config())
-    assert [a.__name__ for a in without] == ["greenhouse:acme"]
+    with httpx.Client() as http:
+        without = [s.name for s in build_sources(companies, Config(), http)]
+        with_keys = [
+            s.name
+            for s in build_sources(
+                companies, Config(adzuna_app_id="id", adzuna_app_key="key"), http
+            )
+        ]
+    assert without == ["greenhouse:acme"]
+    assert "adzuna" in with_keys
 
-    with_keys = _build_adapters(companies, Config(adzuna_app_id="id", adzuna_app_key="key"))
-    assert "adzuna" in [a.__name__ for a in with_keys]
+
+def test_failed_source_reason_is_shipped_to_the_pages_without_the_key(client, seeded, monkeypatch):
+    import httpx
+
+    import jfinder.app as app_module
+    from jfinder.ingest.sources import Source
+
+    def boom():
+        request = httpx.Request("GET", "https://api.adzuna.com/jobs?app_key=SECRETKEY")
+        raise httpx.HTTPStatusError(
+            "SECRETKEY", request=request, response=httpx.Response(429, request=request)
+        )
+
+    class InlineThread:
+        def __init__(self, target, daemon=False):
+            self.target = target
+
+        def start(self):
+            self.target()
+
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(app_module, "threading", SimpleNamespace(Thread=InlineThread))
+    monkeypatch.setattr(app_module, "build_sources", lambda *args: [Source("adzuna", boom)])
+    seen = {}
+    real_refresh = app_module.refresh
+
+    def capture(*args, **kwargs):
+        seen["stats"] = real_refresh(*args, **kwargs)
+        return seen["stats"]
+
+    monkeypatch.setattr(app_module, "refresh", capture)
+
+    assert client.post("/refresh").status_code == 202
+    assert seen["stats"]["failures"] == [("adzuna", "busy (429)")]
+
+    results = client.get("/").text
+    settings = client.get("/setup").text
+    assert "busy (429)" in results and "SECRETKEY" not in results
+    assert "busy (429)" in settings and "SECRETKEY" not in settings

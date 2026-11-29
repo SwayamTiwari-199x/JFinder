@@ -3,7 +3,7 @@
 Two lists. The first is verified and safe to rely on. The second is genuinely
 unknown, and pretending otherwise is how this project breaks.
 
-Last updated: 2026-11-28.
+Last updated: 2026-11-30.
 
 ---
 
@@ -35,12 +35,21 @@ Last updated: 2026-11-28.
 - Scoring is Jaccard over canonical skill ids.
 - Adzuna is registered only when both `adzuna_app_id` and `adzuna_app_key` are
   set, because it is a search API rather than a company board.
+- A `Source` pairs an explicit name with a fetch function. `failure_reason` turns
+  an exception into a fixed label; neither raw error text nor a request URL is
+  stored, logged or rendered, because Adzuna puts keys in its request URL.
+- `runs.reason` holds the safe label for a failed source. Existing databases get
+  the column on startup through a guarded `ALTER TABLE`.
 
 ## Verification status
 
-- **94 tests pass, no network.** Adapters use fixtures and `httpx.MockTransport`.
-- Coverage is **92%** with an enforced floor of 85% (`--cov-fail-under=85`).
+- **105 tests pass, no network.** Adapters use fixtures and `httpx.MockTransport`.
+- Coverage is **92.56%** with an enforced floor of 85% (`--cov-fail-under=85`).
 - `ruff check .` is clean at line-length 100 with rules E, F, W and I.
+- Two `CI` runs were green on GitHub on 2026-11-28 (`0027bb0`, `bea0a1f`), so the
+  `lint`, `test` and `build` check names exist in the repository. (J-018)
+- The PyInstaller build gate was green locally on 2026-11-30 after the source
+  change; the release gate (`exe_smoke.py`) has not been re-run for it.
 - The frozen EXE was verified end to end on 2026-11-28: a fresh copy seeds
   `companies.toml`, accepts a profile, and refreshes **32 postings from 15 boards
   with 0 failed sources**.
@@ -85,9 +94,6 @@ Each of these is a real gap. None should be described as working.
 - **No real resume PDF has been parsed.** Tests use a synthetic PDF built with
   `pypdf`. Real resumes — two-column, scanned, image-only, heavy fonts — are
   untested. (J-016)
-- **CI has never run on GitHub.** The workflows were authored, their YAML parses,
-  and the same commands are green locally, but no Actions run has been observed.
-  (J-018)
 - **The release workflow has never published an artefact.** The `v*` tag path and
   its zip step are untested end to end. (J-019)
 
@@ -121,8 +127,8 @@ Each of these is a real gap. None should be described as working.
   is untested; PyInstaller bundles most of it but this was not proven.
 - **Whether Windows Firewall prompts** for the unsigned exe's outbound requests
   is unconfirmed.
-- **Branch protection on `main` is not enabled.** It needs an admin action on
-  GitHub and cannot be set from this directory while `gh` is the work account.
+- **Branch protection on `main` is not fully verified.** A rule exists and
+  applies to `main`, but the three required checkboxes have not been read back.
   (J-020)
 
 ## Design tension, unresolved
@@ -131,5 +137,10 @@ Each of these is a real gap. None should be described as working.
   return "we couldn't read the requirements". That is honest, but it is also a
   weaker product, and how much it helps in practice is unmeasured. (J-011)
 - **`default_city` is stored but never used** to prefill anything. (J-007)
+- **`updated` is a count difference, and rollback cannot undo committed jobs.**
+  A failed source may leave rows written earlier in that same source. (J-021)
+- **Failure reasons are fixed labels, not diagnostics.** They are safe to show,
+  but cannot tell you which URL or payload failed; full logs are deliberately
+  kept out of the UI and database.
 - **Page-capping Workday trades completeness for not being rate-limited.** The
   right number is unknown; 10 was chosen to keep a refresh under a minute.

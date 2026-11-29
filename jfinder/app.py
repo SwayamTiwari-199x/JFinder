@@ -19,14 +19,10 @@ from jfinder.extract.llm import LLMClient, parse_resume
 from jfinder.extract.pdf import NoTextLayer, pdf_text
 from jfinder.extract.rules import extract
 from jfinder.extract.skills import default_taxonomy
-from jfinder.ingest.adzuna import fetch_adzuna
-from jfinder.ingest.base import Adapter
-from jfinder.ingest.greenhouse import fetch_greenhouse
-from jfinder.ingest.lever import fetch_lever
 from jfinder.ingest.normalize import normalize_city
 from jfinder.ingest.runner import refresh
+from jfinder.ingest.sources import build_sources
 from jfinder.ingest.store import insert_raw, load_requirements
-from jfinder.ingest.workday import fetch_workday
 from jfinder.match import evaluate
 from jfinder.models import Flag, Job, Profile, RawJob, Requirements
 
@@ -141,53 +137,6 @@ def _results(conn, profile: Profile) -> dict[str, list[tuple[Job, object]]]:
     return groups
 
 
-def _build_adapters(companies_path: Path, config: Config) -> list[Adapter]:
-    if not companies_path.exists():
-        return []
-    import tomllib
-
-    data = tomllib.loads(companies_path.read_text(encoding="utf-8"))
-    http = httpx.Client(timeout=20, follow_redirects=True)
-    adapters: list[Adapter] = []
-
-    def named(name, fn):
-        def run():
-            return fn()
-
-        run.__name__ = name
-        return run
-
-    for entry in data.get("workday", []):
-        adapters.append(
-            named(
-                f"workday:{entry['tenant']}",
-                lambda e=entry: fetch_workday(e["tenant"], e["wd"], e["site"], http, e.get("name")),
-            )
-        )
-    for entry in data.get("greenhouse", []):
-        adapters.append(
-            named(
-                f"greenhouse:{entry['token']}",
-                lambda e=entry: fetch_greenhouse(e["token"], http, e.get("name")),
-            )
-        )
-    for entry in data.get("lever", []):
-        adapters.append(
-            named(
-                f"lever:{entry['company']}",
-                lambda e=entry: fetch_lever(e["company"], http, e.get("name")),
-            )
-        )
-    if config.adzuna_app_id and config.adzuna_app_key:
-        adapters.append(
-            named(
-                "adzuna",
-                lambda: fetch_adzuna(config.adzuna_app_id, config.adzuna_app_key, http),
-            )
-        )
-    return adapters
-
-
 def create_app(db_path: Path, config_path: Path, companies_path: Path | None = None) -> FastAPI:
     app = FastAPI(title="JFinder", docs_url=None, redoc_url=None)
     templates = Jinja2Templates(directory=str(BASE / "templates"))
@@ -201,7 +150,7 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
     app.state.config_path = Path(config_path)
     app.state.companies_path = Path(companies_path or Path(config_path).parent / "companies.toml")
     app.state.refreshing = False
-    app.state.last_refresh: dict[str, int] | None = None
+    app.state.last_refresh: dict[str, object] | None = None
 
     def config() -> Config:
         return Config.from_env(Config.load(app.state.config_path), os.environ)
@@ -424,8 +373,9 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
 
         def run():
             try:
-                adapters = _build_adapters(app.state.companies_path, config())
-                app.state.last_refresh = refresh(conn, adapters, datetime.now(), client())
+                with httpx.Client(timeout=20, follow_redirects=True) as http:
+                    sources = build_sources(app.state.companies_path, config(), http)
+                    app.state.last_refresh = refresh(conn, sources, datetime.now(), client())
             finally:
                 app.state.refreshing = False
 

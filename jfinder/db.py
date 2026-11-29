@@ -68,7 +68,8 @@ CREATE TABLE IF NOT EXISTS runs (
     fetched      INTEGER NOT NULL DEFAULT 0,
     inserted     INTEGER NOT NULL DEFAULT 0,
     updated      INTEGER NOT NULL DEFAULT 0,
-    errors       INTEGER NOT NULL DEFAULT 0
+    errors       INTEGER NOT NULL DEFAULT 0,
+    reason       TEXT NOT NULL DEFAULT ''
 );
 """
 
@@ -84,4 +85,8 @@ def connect(path: Path) -> sqlite3.Connection:
 
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+    # Existing databases keep their old runs table; add the reason column in place.
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(runs)")}
+    if "reason" not in columns:
+        conn.execute("ALTER TABLE runs ADD COLUMN reason TEXT NOT NULL DEFAULT ''")
     conn.commit()

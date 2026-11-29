@@ -4,7 +4,7 @@ Where the project actually stands. A box is only ticked when there is evidence
 named next to it. Unticked means not done, not "probably fine".
 
 `PROTOCOL.md` defines how a stage is entered, reviewed, tested and gated. This
-file records the result. Last updated: 2026-11-28.
+file records the result. Last updated: 2026-11-30.
 
 ---
 
@@ -22,9 +22,10 @@ file records the result. Last updated: 2026-11-28.
 - [x] Workday adapter (list + detail, India + intern filter)
 - [x] Adzuna adapter, registered only when both keys are set
 - [x] Runner isolates a failing source and keeps going
+- [x] Each source has an explicit name and a safe failure reason, stored in `runs.reason`
 - [x] Dedupe across sources, employer-direct URL preferred
 - [x] Workday pagination capped (`max_pages=10`)
-- **Evidence:** `tests/test_adapters.py`, `tests/test_runner.py`, `tests/test_adzuna.py`
+- **Evidence:** `tests/test_adapters.py`, `tests/test_runner.py`, `tests/test_adzuna.py`, `tests/test_sources.py`
 - [ ] Adzuna verified against a real response — **J-001**
 - [ ] Workday usable in practice — **J-005, J-006**
 
@@ -49,8 +50,9 @@ file records the result. Last updated: 2026-11-28.
 - [x] Setup, profile, resume upload, results, job detail, paste, demo, saved
 - [x] One `_card.html` shared by results and demo
 - [x] Refresh runs in the background and reports what it did
+- [x] Failure reasons are visible on results and settings, without raw errors or keys
 - [x] No dark mode, no charts, no dashboard (deliberate)
-- **Evidence:** `tests/test_web.py`, manual run
+- **Evidence:** `tests/test_web.py`, `test_failed_source_reason_is_shipped_to_the_pages_without_the_key`, manual run
 - [ ] Owner is happy with it — **J-014**, deferred by request
 
 ## S5 · Packaging
@@ -81,7 +83,7 @@ file records the result. Last updated: 2026-11-28.
 - [x] `STAGES.md` — this file
 - [x] `PROTOCOL.md` — stage gates, review checklist, rollback
 - [x] Design spec and 14-task plan in `docs/superpowers/`
-- [ ] `GLOSSARY.md` — **J-013**
+- [x] `GLOSSARY.md` — **J-013**, created 2026-11-30
 - [x] `docs/agents/issue-tracker.md` corrected — J-017
 
 ## S8 · Release
@@ -97,17 +99,17 @@ file records the result. Last updated: 2026-11-28.
 - [x] CI workflow: lint → test → build → artifact
 - [x] Tag-triggered release workflow
 - [x] PR template with the stage gate checklist
-- [ ] First CI run observed on GitHub after push — **cannot be verified locally**
-- [ ] Branch protection enabled on `main` — **blocked**, `gh` is the work account
+- [x] Two green CI runs observed on GitHub — **J-018**, `0027bb0` and `bea0a1f`
+- [ ] Branch protection on `main` fully verified — **J-020**, rule created, three checkboxes unconfirmed
 
 ---
 
 ## Next, in order
 
-1. **S9 gate** — watch the first Actions run; if red, fix before any other work.
-2. **J-013** — `GLOSSARY.md` so the agent docs stop pointing at a missing file.
-3. **J-007** — prefill the city; small and visible.
-4. **J-015** — show why a source failed; the logging already exists.
-5. **J-001** — a free Adzuna key widens coverage more than anything else.
-6. **J-006** — Workday only becomes worth it with server-side location filtering.
-7. **S8** — get one real student to run it. Everything above is theory until then.
+1. **J-020** — read back the three branch-protection checkboxes in a browser.
+2. **`gh auth`** — switch to the personal account before using `gh` here.
+3. **Keys, privately** — Adzuna and an optional LLM key, entered by the owner only.
+4. **S8** — owner test, then one other student; no claims before that.
+5. **UI change** — only if the product is 80–90% done after real testing.
+6. **J-021** — fix `updated` counting and partial-source rollback (candidate 5).
+7. **J-001 / J-006** — Adzuna coverage, then Workday location filtering.

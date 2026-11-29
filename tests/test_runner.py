@@ -1,6 +1,9 @@
 from datetime import timedelta
 
+import httpx
+
 from jfinder.ingest.runner import deactivate_stale, refresh
+from jfinder.ingest.sources import Source
 from jfinder.ingest.store import insert_raw
 from jfinder.models import RawJob
 
@@ -36,8 +39,14 @@ def test_refresh_counts_and_logs(conn, now):
     def first():
         return [_raw(), _raw(source_id="w2", title="Marketing Intern")]
 
-    stats = refresh(conn, [first], now)
-    assert stats == {"fetched": 2, "inserted": 2, "updated": 0, "errors": 0}
+    stats = refresh(conn, [Source("first", first)], now)
+    assert {k: stats[k] for k in ("fetched", "inserted", "updated", "errors")} == {
+        "fetched": 2,
+        "inserted": 2,
+        "updated": 0,
+        "errors": 0,
+    }
+    assert stats["failures"] == []
     run = conn.execute("select * from runs").fetchone()
     assert run["source"] == "first" and run["inserted"] == 2 and run["finished_at"]
 
@@ -46,9 +55,24 @@ def test_adapter_failure_is_logged_not_raised(conn, now):
     def boom():
         raise RuntimeError("404")
 
-    stats = refresh(conn, [boom], now)
+    stats = refresh(conn, [Source("boom", boom)], now)
     assert stats["errors"] == 1
     assert conn.execute("select errors from runs").fetchone()["errors"] == 1
+
+
+def test_failed_source_reason_is_recorded(conn, now):
+    def busy():
+        request = httpx.Request("GET", "https://boards.example/jobs?app_key=SECRETKEY")
+        raise httpx.HTTPStatusError(
+            "SECRETKEY", request=request, response=httpx.Response(429, request=request)
+        )
+
+    stats = refresh(conn, [Source("greenhouse:acme", busy)], now)
+    assert stats["failures"] == [("greenhouse:acme", "busy (429)")]
+    run = conn.execute("select source, reason, errors from runs").fetchone()
+    assert run["source"] == "greenhouse:acme"
+    assert run["reason"] == "busy (429)"
+    assert "SECRETKEY" not in run["reason"]
 
 
 def test_refresh_deactivates_stale_jobs(conn, now):
@@ -57,5 +81,5 @@ def test_refresh_deactivates_stale_jobs(conn, now):
     def nothing():
         return []
 
-    refresh(conn, [nothing], now + timedelta(days=20))
+    refresh(conn, [Source("nothing", nothing)], now + timedelta(days=20))
     assert conn.execute("select active from jobs").fetchone()[0] == 0

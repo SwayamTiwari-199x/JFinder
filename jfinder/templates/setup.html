@@ -65,6 +65,9 @@
   </form>
   {% if last %}
   <p class="note">{{ last.fetched }} fetched · {{ last.inserted }} new · {{ last.updated }} updated · {{ last.errors }} failed sources</p>
+  {% if last.failures %}
+  <p class="note">Failed sources: {% for name, reason in last.failures %}{{ name }} — {{ reason }}{% if not loop.last %}; {% endif %}{% endfor %}</p>
+  {% endif %}
   {% endif %}
 </section>
 
