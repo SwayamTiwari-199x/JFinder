@@ -30,13 +30,14 @@ class Router:
         catalog: dict | None = None,
         http: httpx.Client | None = None,
         cooldown: int = 60,
+        extra_models: dict[str, list[str]] | None = None,
     ):
         self.services = services
         self.catalog = catalog or load_catalog()
         self.http = http or httpx.Client(timeout=60)
         self.cooldown = cooldown
         self._cooldown_until: dict[tuple[str, str], float] = {}
-        self._extra_models: dict[str, list[str]] = {}
+        self._extra_models = {sid: list(ids) for sid, ids in (extra_models or {}).items()}
         self._adapters: dict[str, object] = {}
         self._status: dict[str, dict[str, str]] = {
             service.id: {

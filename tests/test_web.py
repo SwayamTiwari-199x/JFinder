@@ -101,15 +101,88 @@ def test_resume_upload_requires_a_file(client):
     assert r.status_code == 200 and "Choose a PDF" in r.text
 
 
-def test_settings_save_adzuna_keys(client, tmp_path):
-    client.post(
-        "/setup/llm",
-        data={"provider": "groq", "api_key": "", "adzuna_app_id": "aid", "adzuna_app_key": "akey"},
-    )
-    from jfinder.config import Config
+def test_setup_never_echoes_saved_key(client, tmp_path):
+    from jfinder.config import Config, Service
 
+    Config(services=[Service(id="groq", api_key="SUPERSECRETKEY")]).save(tmp_path / "config.toml")
+    html = client.get("/setup").text
+    assert "SUPERSECRETKEY" not in html
+    assert 'value="SUPERSECRETKEY"' not in html
+    assert "saved ····" in html
+
+
+def test_setup_has_grouped_searchable_model_picker(client):
+    html = client.get("/setup").text
+    assert "<optgroup" in html and "Groq" in html and "free" in html and "paid" in html
+    assert 'id="service-search"' in html and 'id="model-search"' in html
+
+
+def test_check_key_hits_metadata_only(client, monkeypatch):
+    class FakeAdapter:
+        def __init__(self, *a, **k):
+            pass
+
+        def check_key(self):
+            return "valid", "9 free requests left"
+
+    monkeypatch.setattr("jfinder.app.adapter_for", lambda *a: FakeAdapter())
+    r = client.post("/setup/service/check", data={"id": "groq"}, follow_redirects=False)
+    assert r.status_code == 303
+    assert "9 free requests left" in client.get("/setup").text
+
+
+def test_exhaustion_banner_shows_after_refresh(client, seeded, monkeypatch):
+    from types import SimpleNamespace
+
+    import jfinder.app as app_module
+    from jfinder.ingest.sources import Source
+    from jfinder.llm.router import FreeTokensExhausted
+    from jfinder.models import RawJob
+
+    class OutClient:
+        enabled = True
+
+        def complete_json(self, system, user):
+            raise FreeTokensExhausted(FreeTokensExhausted.message)
+
+    def raws():
+        return [
+            RawJob(
+                source="workday",
+                source_id="x",
+                company="A",
+                title="T",
+                description="Python, 2028 batch",
+            )
+        ]
+
+    class InlineThread:
+        def __init__(self, target, daemon=False):
+            self.target = target
+
+        def start(self):
+            self.target()
+
+    monkeypatch.setattr(app_module, "threading", SimpleNamespace(Thread=InlineThread))
+    monkeypatch.setattr(app_module, "build_sources", lambda *a: [Source("workday", raws)])
+    monkeypatch.setattr(app_module, "client", lambda: OutClient())
+
+    assert client.post("/refresh").status_code == 202
+    html = client.get("/").text
+    assert "Free tokens have run out" in html
+    assert "Last refresh:" in html
+
+
+def test_settings_save_adzuna_keys(client, tmp_path):
+    from jfinder.config import Config, Service
+
+    Config(
+        services=[Service(id="groq", api_key="KEEPME", selected_model="openai/gpt-oss-20b")]
+    ).save(tmp_path / "config.toml")
+    client.post("/setup/llm", data={"adzuna_app_id": "aid", "adzuna_app_key": "akey"})
     cfg = Config.load(tmp_path / "config.toml")
     assert cfg.adzuna_app_id == "aid" and cfg.adzuna_app_key == "akey"
+    assert cfg.services[0].api_key == "KEEPME"
 
 
 def test_adzuna_adapter_only_registers_with_both_keys(tmp_path):

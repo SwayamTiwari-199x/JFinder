@@ -123,6 +123,23 @@ def test_zero_remaining_marks_tokens_out_for_next_call():
     assert "tokens out" in str(r.status())
 
 
+def test_refreshed_free_model_can_be_used():
+    model = "meta-llama/llama-3.3-70b-instruct:free"
+    seen = []
+
+    def handler(req):
+        seen.append(str(req.url))
+        return _json_response()
+
+    r = Router(
+        [Service(id="openrouter", api_key="k", selected_model=model)],
+        extra_models={"openrouter": [model]},
+        http=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    assert r.complete_json("s", "u") == {"ok": 1}
+    assert len(seen) == 1
+
+
 def test_apply_check_updates_fixed_status_labels():
     r = Router([Service(id="groq", api_key="k", selected_model=FREE_GROQ)])
     r.apply_check("groq", "invalid key", "")

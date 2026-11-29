@@ -4,6 +4,7 @@ import json
 import os
 import threading
 import uuid
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -23,8 +24,11 @@ from jfinder.ingest.normalize import normalize_city
 from jfinder.ingest.runner import refresh
 from jfinder.ingest.sources import build_sources
 from jfinder.ingest.store import insert_raw, load_requirements
+from jfinder.llm.adapters import adapter_for
+from jfinder.llm.router import Router
 from jfinder.match import evaluate
-from jfinder.models import Flag, Job, Profile, RawJob, Requirements
+from jfinder.model_catalog import load_catalog, models_for
+from jfinder.models import Flag, Job, Profile, RawJob, Requirements, Service
 
 BASE = Path(__file__).parent
 DEGREES = [
@@ -37,13 +41,39 @@ DEGREES = [
     ("MSC", "M.Sc"),
     ("ANY", "Any degree"),
 ]
-PROVIDERS = {
-    "groq": ("https://api.groq.com/openai/v1", "openai/gpt-oss-20b"),
-    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/", "gemini-2.0-flash"),
-}
-
-
 DEGREE_LABELS = {value: label for value, label in DEGREES}
+
+_app_state = None
+
+
+def config() -> Config:
+    return Config.from_env(Config.load(_app_state.config_path), os.environ)
+
+
+def client() -> LLMClient:
+    cfg = config()
+    extra_models = {
+        sid: [row["id"] for row in rows]
+        for sid, rows in _app_state.catalog_models.items()
+    }
+    router = Router(
+        cfg.active_services(),
+        catalog=load_catalog(),
+        extra_models=extra_models,
+        http=httpx.Client(timeout=60),
+    )
+    return LLMClient(cfg, router=router)
+
+
+def _status_for(services: list[Service]) -> dict[str, dict[str, str]]:
+    return {
+        service.id: {
+            "key": service.key_state or "not checked",
+            "model": "available",
+            "allowance": "tokens unknown",
+        }
+        for service in services
+    }
 
 
 def flag_text(flag: Flag) -> str:
@@ -138,6 +168,7 @@ def _results(conn, profile: Profile) -> dict[str, list[tuple[Job, object]]]:
 
 
 def create_app(db_path: Path, config_path: Path, companies_path: Path | None = None) -> FastAPI:
+    global _app_state
     app = FastAPI(title="JFinder", docs_url=None, redoc_url=None)
     templates = Jinja2Templates(directory=str(BASE / "templates"))
     templates.env.filters["flag_text"] = flag_text
@@ -151,18 +182,19 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
     app.state.companies_path = Path(companies_path or Path(config_path).parent / "companies.toml")
     app.state.refreshing = False
     app.state.last_refresh: dict[str, object] | None = None
+    app.state.catalog = load_catalog()
+    app.state.catalog_models = {
+        sid: models_for(sid) for sid in app.state.catalog
+    }
+    app.state.service_status: dict[str, dict[str, str]] = {}
+    _app_state = app.state
+    app.state.service_status = _status_for(config().active_services())
 
-    def config() -> Config:
-        return Config.from_env(Config.load(app.state.config_path), os.environ)
-
-    def client() -> LLMClient:
-        return LLMClient(config())
-
-    def render(request: Request, template: str, status: int = 200, **ctx) -> HTMLResponse:
+    def render(request: Request, template: str, status_code: int = 200, **ctx) -> HTMLResponse:
         profile = _load_profile(conn)
         base = {"request": request, "profile": profile, "degrees": DEGREES}
         base.update(ctx)
-        return templates.TemplateResponse(request, template, base, status_code=status)
+        return templates.TemplateResponse(request, template, base, status_code=status_code)
 
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request):
@@ -184,12 +216,12 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
         study = _int_or_none(form.get("year_of_study"))
         if year is None or not 2000 <= year <= 2100:
             return render(
-                request, "profile.html", status=400,
+                request, "profile.html", status_code=400,
                 error="Graduation year must be a year like 2028", saved=0,
             )
         if study is None or not 1 <= study <= 5:
             return render(
-                request, "profile.html", status=400,
+                request, "profile.html", status_code=400,
                 error="Year of study must be 1–5", saved=0,
             )
 
@@ -328,11 +360,29 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
 
     @app.get("/setup", response_class=HTMLResponse)
     def setup_page(request: Request, saved: int = 0, error: str = ""):
+        cfg = config()
+        services = cfg.active_services()
+        stored = Config.load(app.state.config_path)
+        hints = {}
+        for service in services:
+            env_key = os.environ.get(f"JFINDER_{service.id.upper().replace('-', '_')}_API_KEY")
+            if not env_key and not stored.services and service.id == cfg.llm_provider:
+                env_key = os.environ.get("JFINDER_LLM_API_KEY")
+            if env_key:
+                hints[service.id] = "set by environment"
+            elif service.api_key:
+                hints[service.id] = f"saved ····{service.api_key[-4:]}"
+            else:
+                hints[service.id] = "no key saved"
         return render(
             request,
             "setup.html",
-            config=config(),
-            providers=PROVIDERS,
+            config=cfg,
+            services=services,
+            hints=hints,
+            catalog=app.state.catalog,
+            catalog_models=app.state.catalog_models,
+            status=app.state.service_status,
             saved=saved,
             error=error,
             companies=app.state.companies_path.exists(),
@@ -342,28 +392,92 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
     @app.post("/setup/llm", response_class=HTMLResponse)
     async def setup_llm(request: Request):
         form = await request.form()
-        provider = str(form.get("provider", "groq"))
-        base_url, model = PROVIDERS.get(provider, PROVIDERS["groq"])
-        cfg = config()
-        cfg.llm_provider = provider
-        cfg.llm_base_url = str(form.get("llm_base_url") or base_url)
-        cfg.llm_model = str(form.get("llm_model") or model)
-        cfg.llm_api_key = str(form.get("api_key", "")).strip()
-        cfg.default_city = str(form.get("default_city", "")).strip()
-        cfg.adzuna_app_id = str(form.get("adzuna_app_id", "")).strip()
-        cfg.adzuna_app_key = str(form.get("adzuna_app_key", "")).strip()
-        cfg.save(app.state.config_path)
-
-        if cfg.llm_api_key:
-            try:
-                LLMClient(cfg).complete_json("Reply with {}.", "ping")
-            except Exception as exc:
-                return render(
-                    request, "setup.html", config=cfg, providers=PROVIDERS,
-                    error=f"The provider rejected that key: {exc}", saved=0,
-                    companies=app.state.companies_path.exists(), last=app.state.last_refresh,
+        cfg = Config.load(app.state.config_path)
+        for name in ("default_city", "adzuna_app_id", "adzuna_app_key"):
+            if name in form:
+                setattr(cfg, name, str(form.get(name, "")).strip())
+        requested = str(form.get("new_service", "")).strip()
+        new_id = (
+            str(form.get("custom_id", "")).strip() if requested == "custom" else requested
+        )
+        if new_id and all(s.id != new_id for s in cfg.services):
+            cfg.services.append(
+                Service(
+                    id=new_id,
+                    kind=str(form.get("custom_kind") or "openai"),
+                    base_url=str(form.get("custom_base_url") or "").strip(),
+                    selected_model=str(form.get("new_model", "")).strip(),
                 )
+            )
+        for service in cfg.services:
+            prefix = f"service_{service.id}"
+            key = form.get(f"{prefix}_api_key")
+            if key is not None and str(key).strip():
+                service.api_key = str(key).strip()
+            model = form.get(f"{prefix}_selected_model")
+            if model is not None and str(model).strip():
+                service.selected_model = str(model).strip()
+            if f"{prefix}_selected_model" in form:
+                service.allow_paid = f"{prefix}_allow_paid" in form
+        cfg.save(app.state.config_path)
+        app.state.service_status = _status_for(cfg.active_services())
         return RedirectResponse("/setup?saved=1", status_code=303)
+
+    def _service_for(sid: str) -> Service | None:
+        entry = app.state.catalog.get(sid, {})
+        service = next((s for s in config().active_services() if s.id == sid), None)
+        if service is None:
+            if not entry:
+                return None
+            return Service(
+                id=sid, kind=entry.get("kind", "openai"), base_url=entry.get("base_url", "")
+            )
+        return replace(
+            service,
+            kind=service.kind or entry.get("kind", "openai"),
+            base_url=service.base_url or entry.get("base_url", ""),
+        )
+
+    def _status_row(sid: str) -> dict[str, str]:
+        return app.state.service_status.setdefault(
+            sid, {"key": "not checked", "model": "available", "allowance": "tokens unknown"}
+        )
+
+    @app.post("/setup/service/check")
+    async def service_check(request: Request):
+        form = await request.form()
+        sid = str(form.get("id", "")).strip()
+        service = _service_for(sid)
+        if service is not None:
+            with httpx.Client(timeout=20) as http:
+                key_state, allowance = adapter_for(service, http).check_key()
+            _status_row(sid).update(
+                {"key": key_state, "allowance": allowance or "tokens unknown"}
+            )
+        return RedirectResponse("/setup", status_code=303)
+
+    @app.post("/setup/service/refresh")
+    async def service_refresh(request: Request):
+        form = await request.form()
+        sid = str(form.get("id", "")).strip()
+        service = _service_for(sid)
+        if service is not None:
+            with httpx.Client(timeout=20) as http:
+                ids = adapter_for(service, http).list_models()
+            app.state.catalog_models[sid] = models_for(sid, ids)
+        return RedirectResponse("/setup", status_code=303)
+
+    @app.post("/setup/service/remove")
+    async def service_remove(request: Request):
+        form = await request.form()
+        sid = str(form.get("id", "")).strip()
+        cfg = Config.load(app.state.config_path)
+        cfg.services = [s for s in cfg.services if s.id != sid]
+        if not cfg.services and cfg.llm_provider == sid:
+            cfg.llm_api_key = ""
+        cfg.save(app.state.config_path)
+        app.state.service_status.pop(sid, None)
+        return RedirectResponse("/setup", status_code=303)
 
     @app.post("/refresh")
     def start_refresh():
@@ -375,7 +489,11 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
             try:
                 with httpx.Client(timeout=20, follow_redirects=True) as http:
                     sources = build_sources(app.state.companies_path, config(), http)
-                    app.state.last_refresh = refresh(conn, sources, datetime.now(), client())
+                    llm = client()
+                    app.state.last_refresh = refresh(conn, sources, datetime.now(), llm)
+                    router = getattr(llm, "router", None)
+                    if router is not None:
+                        app.state.service_status = router.status()
             finally:
                 app.state.refreshing = False
 

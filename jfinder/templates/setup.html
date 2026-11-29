@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Settings · JFinder{% endblock %}
 {% block content %}
+<script src="/static/setup.js" defer></script>
 <div class="page-head">
   <div>
     <h1>Settings</h1>
@@ -12,44 +13,115 @@
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
 <section class="panel">
-  <h2>Language model</h2>
+  <h2>Configured services</h2>
+  <p class="section-hint">Keys are never shown again. Leave the key box empty to keep the saved key; use Remove to delete it. Only free models are called automatically.</p>
+  {% for service in services %}
+  {% set row = status.get(service.id, {}) %}
+  {% set label = service.label or catalog.get(service.id, {}).get("label", service.id) %}
+  <div class="service" data-service="{{ service.id }}">
+    <h3>{{ label }} <span class="hint">{{ service.id }}</span>{% if service.allow_paid %} <span class="badge">paid allowed</span>{% endif %}</h3>
+    <form method="post" action="/setup/llm" class="grid-form">
+      <label>API key
+        <input type="password" name="service_{{ service.id }}_api_key" placeholder="paste a new key">
+        <span class="hint">{{ hints.get(service.id, "no key saved") }}</span>
+      </label>
+      <label>Model
+        <select name="service_{{ service.id }}_selected_model">
+          {% set models = catalog_models.get(service.id, []) %}
+          {% if models %}
+          {% for model_row in models %}
+          <option value="{{ model_row.id }}" {{ "selected" if service.selected_model == model_row.id else "" }}>{{ model_row.id }} — {{ "free" if model_row.free else "paid" }}</option>
+          {% endfor %}
+          {% else %}
+          <option value="{{ service.selected_model }}">{{ service.selected_model or "no models yet" }} — paid</option>
+          {% endif %}
+        </select>
+      </label>
+      <label class="check">
+        <input type="checkbox" name="service_{{ service.id }}_allow_paid" {{ "checked" if service.allow_paid else "" }}>
+        Show paid models as available
+      </label>
+      <div class="wide"><button class="btn" type="submit">Save {{ label }}</button></div>
+    </form>
+    <p class="note">Key: {{ row.get("key", "not checked") }} · Model: {{ row.get("model", "available") }} · Allowance: {{ row.get("allowance", "tokens unknown") }}</p>
+    <div class="actions">
+      <form method="post" action="/setup/service/check">
+        <input type="hidden" name="id" value="{{ service.id }}">
+        <button class="btn" type="submit">Check key</button>
+      </form>
+      <form method="post" action="/setup/service/refresh">
+        <input type="hidden" name="id" value="{{ service.id }}">
+        <button class="btn" type="submit">Refresh models</button>
+      </form>
+      <form method="post" action="/setup/service/remove">
+        <input type="hidden" name="id" value="{{ service.id }}">
+        <button class="btn" type="submit">Remove</button>
+      </form>
+    </div>
+  </div>
+  {% else %}
+  <p class="section-hint">No services configured. Add one below, or just use the rules-based reader with no keys.</p>
+  {% endfor %}
+</section>
+
+<section class="panel">
+  <h2>Add a service</h2>
   <form method="post" action="/setup/llm" class="grid-form">
-    <label>Provider
-      <select name="provider">
-        <option value="groq" {{ "selected" if config.llm_provider == "groq" else "" }}>Groq — free, does not train on your data</option>
-        <option value="gemini" {{ "selected" if config.llm_provider == "gemini" else "" }}>Google Gemini — free, trains on your input</option>
+    <label>Service
+      <input id="service-search" type="search" placeholder="Filter services">
+      <select name="new_service">
+        {% for sid, entry in catalog.items() %}
+        <option value="{{ sid }}">{{ entry.get("label", sid) }}</option>
+        {% endfor %}
       </select>
     </label>
-
-    <label>API key
-      <input type="password" name="api_key" value="{{ config.llm_api_key }}" placeholder="paste your key">
-      <span class="hint">Stored in config.toml on this machine only. Get one free at console.groq.com.</span>
-    </label>
-
     <label>Model
-      <input type="text" name="llm_model" value="{{ config.llm_model }}">
+      <input id="model-search" type="search" placeholder="Filter models">
+      <select name="new_model">
+        {% for sid, models in catalog_models.items() %}
+        <optgroup label="{{ catalog.get(sid, {}).get('label', sid) }}" data-service="{{ sid }}">
+          {% if models %}
+          {% for model_row in models %}
+          <option value="{{ model_row.id }}">{{ model_row.id }} — {{ "free" if model_row.free else "paid" }}</option>
+          {% endfor %}
+          {% else %}
+          <option value="">no bundled models — paid</option>
+          {% endif %}
+        </optgroup>
+        {% endfor %}
+      </select>
     </label>
-
-    <label>Base URL
-      <input type="text" name="llm_base_url" value="{{ config.llm_base_url }}">
+    <label>Custom service ID
+      <input type="text" name="custom_id" placeholder="only for Custom">
+      <span class="hint">Pick Custom above, then give it an ID like ollama.</span>
     </label>
+    <label>Custom base URL
+      <input type="text" name="custom_base_url" placeholder="http://localhost:11434/v1">
+    </label>
+    <label>Kind
+      <select name="custom_kind">
+        <option value="openai">OpenAI-compatible</option>
+        <option value="anthropic">Anthropic</option>
+      </select>
+    </label>
+    <div class="wide"><button class="btn" type="submit">Add service</button></div>
+  </form>
+</section>
 
+<section class="panel">
+  <h2>Other settings</h2>
+  <form method="post" action="/setup/llm" class="grid-form">
     <label>Default city
       <input type="text" name="default_city" value="{{ config.default_city }}" placeholder="Mumbai">
     </label>
-
     <label>Adzuna app ID
       <input type="text" name="adzuna_app_id" value="{{ config.adzuna_app_id }}" placeholder="optional">
     </label>
-
     <label>Adzuna app key
-      <input type="password" name="adzuna_app_key" value="{{ config.adzuna_app_key }}" placeholder="optional">
+      <input type="password" name="adzuna_app_key" value="{{ config.adzuna_app_key }}">
       <span class="hint">Free at developer.adzuna.com. Adds non-ATS employers; employer links still win.</span>
     </label>
-
-    <div class="wide">
-      <button class="btn" type="submit">Save and test the key</button>
-    </div>
+    <div class="wide"><button class="btn" type="submit">Save settings</button></div>
   </form>
 </section>
 
