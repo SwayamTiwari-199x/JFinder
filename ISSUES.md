@@ -127,6 +127,22 @@ touches nothing else.
 
 ## Fixed
 
+### J-022 — Settings held one provider and echoed the saved key — `FIXED` 2026-11-30
+`config.toml` now holds a service registry with a per-service key, selected model
+and `allow_paid` flag. Settings renders grouped free/paid model pickers, a
+`saved ····last4` / `set by environment` hint and no key values. Key checks use
+metadata endpoints only; key, model and allowance lines use fixed safe labels,
+never raw exception text, bodies, URLs or key material. A `busy (429)` model
+cools down for 60 seconds, the router never falls through to a paid model, and
+exhaustion uses the exact fixed sentence in a results banner. Saving reads the
+stored config, not the env-merged view, so `JFINDER_*` keys are never written to
+disk. Requirements are reused globally by `content_hash` across all jobs while
+keeping the original `extracted_by` label.
+
+**Closes when:** verified by `tests/test_config.py`, `tests/test_model_catalog.py`,
+`tests/test_llm_adapters.py`, `tests/test_router.py`, `tests/test_store.py` and
+`tests/test_web.py`. Live-provider behaviour is still unmeasured (J-012).
+
 ### J-013 — `GLOSSARY.md` did not exist — `FIXED` 2026-11-30
 Created with the terms actually in use: source, requirement, verdict, flag,
 location status, eligibility and failure reason. The agent docs no longer point

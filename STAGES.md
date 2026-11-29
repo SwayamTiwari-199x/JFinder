@@ -35,7 +35,11 @@ file records the result. Last updated: 2026-11-30.
 - [x] LLM fallback, gated on a key being present
 - [x] PDF text layer → profile prefill, with a clear refusal for image-only PDFs
 - [x] Parser proven not to raise on hostile text
-- **Evidence:** `tests/test_rules.py`, `tests/test_skills.py`, `tests/test_pdf.py`, `tests/test_llm.py`
+- [x] Multi-service registry, bundled model catalog and free-only router with a 60-second cooldown
+- [x] Fixed key/model/allowance labels; raw errors, URLs and key material are never shown or stored
+- [x] Requirements reused globally by `content_hash`, preserving the extractor label
+- [x] `JFINDER_*` keys are never written to `config.toml` and show as `set by environment`
+- **Evidence:** `tests/test_rules.py`, `tests/test_skills.py`, `tests/test_pdf.py`, `tests/test_llm.py`, `tests/test_config.py`, `tests/test_model_catalog.py`, `tests/test_llm_adapters.py`, `tests/test_router.py`, `tests/test_store.py`
 - [ ] LLM verified against a live provider — **J-012**
 - [ ] Real resumes parsed — **J-016**
 
@@ -51,6 +55,8 @@ file records the result. Last updated: 2026-11-30.
 - [x] One `_card.html` shared by results and demo
 - [x] Refresh runs in the background and reports what it did
 - [x] Failure reasons are visible on results and settings, without raw errors or keys
+- [x] Settings has grouped searchable model pickers, metadata-only key checks and key hints
+- [x] Token exhaustion shows the exact fixed banner on the results page
 - [x] No dark mode, no charts, no dashboard (deliberate)
 - **Evidence:** `tests/test_web.py`, `test_failed_source_reason_is_shipped_to_the_pages_without_the_key`, manual run
 - [ ] Owner is happy with it — **J-014**, deferred by request
@@ -59,8 +65,10 @@ file records the result. Last updated: 2026-11-30.
 - [x] PyInstaller onedir build → `dist/JFinder/JFinder.exe`
 - [x] Bundled seed file is found inside `_internal/`
 - [x] Frozen smoke test: fresh copy → seeds 15 boards → profile → 32 postings, 0 failures
+- [x] Multi-service build gate rerun on 2026-11-30; exe, catalog, templates and `setup.js` bundled
 - [x] `python -m jfinder` path still works
-- **Evidence:** `scripts/exe_smoke.py`, run 2026-11-28 (SMOKE: PASS)
+- **Evidence:** `scripts/exe_smoke.py`, run 2026-11-28 (SMOKE: PASS); build log 2026-11-30
+- [ ] Frozen smoke re-run for the multi-service build — **not done**
 - [ ] Signed binary — **accepted**, needs a paid certificate, conflicts with ₹0
 - [ ] macOS / Linux — **out of scope for v1**
 
@@ -82,12 +90,13 @@ file records the result. Last updated: 2026-11-30.
 - [x] `ISSUES.md` — tracker of record
 - [x] `STAGES.md` — this file
 - [x] `PROTOCOL.md` — stage gates, review checklist, rollback
-- [x] Design spec and 14-task plan in `docs/superpowers/`
-- [x] `GLOSSARY.md` — **J-013**, created 2026-11-30
+- [x] Design spec and approved 8-task multi-service plan in `docs/superpowers/`
+- [x] `GLOSSARY.md` — **J-013**, created 2026-11-30; service terms added 2026-11-30
 - [x] `docs/agents/issue-tracker.md` corrected — J-017
 
 ## S8 · Release
 - [x] Pushed to `main`, working tree clean
+- [ ] Multi-service branch pushed and merged — **blocked** on personal `gh` auth/remote
 - [ ] A student other than the author has installed and used it — **not attempted**
 
 ## S9 · Process and CI
@@ -95,7 +104,7 @@ file records the result. Last updated: 2026-11-30.
 - [x] `pyproject.toml` — one config for lint, tests and coverage
 - [x] `requirements-dev.txt` — pinned gate tools
 - [x] `ruff check .` green at line-length 100
-- [x] Coverage gate set at 85%; measured 92% before the gate was added
+- [x] Coverage gate set at 85%; measured 89.21% on the multi-service branch
 - [x] CI workflow: lint → test → build → artifact
 - [x] Tag-triggered release workflow
 - [x] PR template with the stage gate checklist

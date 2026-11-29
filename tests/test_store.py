@@ -74,7 +74,7 @@ def test_identical_text_in_two_jobs_reuses_requirements(conn, now):
             calls.append(user)
             return {"degree_types": ["ANY"], "grad_years": [2028]}
 
-    a = insert_raw(conn, _raw(source_id="w1"), now, Spy())
+    insert_raw(conn, _raw(source_id="w1"), now, Spy())
     b = insert_raw(conn, _raw(source_id="w2", company="Other"), now, Spy())
     assert len(calls) == 1
     assert conn.execute(

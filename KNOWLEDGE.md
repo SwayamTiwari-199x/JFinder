@@ -19,6 +19,9 @@ Last updated: 2026-11-30.
   requirements that were read and the flags where the student does not match.
 - v1 deliberately excludes: auto-apply, cover letters, alerts, resume rewriting,
   accounts, hosting, a macOS build.
+- Model calls are free-only by default: Groq is the default service, Gemini is
+  selectable and labelled as training on input, and paid models are never called
+  automatically. Zero keys still work through rules-based extraction.
 - The UI is accepted but not liked by its owner; a redesign is planned.
 
 ## Architecture
@@ -40,16 +43,31 @@ Last updated: 2026-11-30.
   stored, logged or rendered, because Adzuna puts keys in its request URL.
 - `runs.reason` holds the safe label for a failed source. Existing databases get
   the column on startup through a guarded `ALTER TABLE`.
+- `config.toml` holds a service registry: each service has its own key, selected
+  model and `allow_paid` flag. `JFINDER_*` values are merged for use only and are
+  never written back; Settings labels them `set by environment`.
+- `model_catalog.toml` bundles free model ids and metadata paths. Settings groups
+  models by service and marks each free or paid; refreshed ids are merged into
+  the picker and the router's candidate set.
+- The router calls free models only. A `busy (429)` model cools down for 60
+  seconds; exhaustion is reported with the fixed sentence, never a paid fallback.
+  All status text comes from a fixed label set.
+- A `content_hash` over the whole `Requirements` object lets one LLM extraction
+  be reused by every posting with identical requirements, keeping `extracted_by`.
 
 ## Verification status
 
-- **105 tests pass, no network.** Adapters use fixtures and `httpx.MockTransport`.
-- Coverage is **92.56%** with an enforced floor of 85% (`--cov-fail-under=85`).
+- **139 tests pass, no live provider calls.** Adapters use fixtures and
+  `httpx.MockTransport`; key checks, model refresh and allowance headers are
+  mocked too.
+- Coverage is **89.21%** with an enforced floor of 85% (`--cov-fail-under=85`).
 - `ruff check .` is clean at line-length 100 with rules E, F, W and I.
 - Two `CI` runs were green on GitHub on 2026-11-28 (`0027bb0`, `bea0a1f`), so the
   `lint`, `test` and `build` check names exist in the repository. (J-018)
-- The PyInstaller build gate was green locally on 2026-11-30 after the source
-  change; the release gate (`exe_smoke.py`) has not been re-run for it.
+- The PyInstaller build gate was green locally on 2026-11-30 after the
+  multi-service change; `dist/JFinder/JFinder.exe` and
+  `_internal/jfinder/model_catalog.toml` are present. The release gate
+  (`exe_smoke.py`) has not been re-run for this build.
 - The frozen EXE was verified end to end on 2026-11-28: a fresh copy seeds
   `companies.toml`, accepts a profile, and refreshes **32 postings from 15 boards
   with 0 failed sources**.
@@ -91,6 +109,11 @@ Each of these is a real gap. None should be described as working.
 - **LLM extraction has never run against a live provider.** No key was ever
   supplied; every test uses a mock. Model quality, JSON conformance and failure
   behaviour are unmeasured. (J-012)
+- **Key checks, model refresh and allowance headers have never hit a real
+  provider.** The fixed labels are proven by mocks only; real header names and
+  free-tier limits for a user's key are unmeasured.
+- **The frozen smoke test has not been re-run for the multi-service build.** The
+  2026-11-28 smoke passed for the earlier single-provider UI only.
 - **No real resume PDF has been parsed.** Tests use a synthetic PDF built with
   `pypdf`. Real resumes — two-column, scanned, image-only, heavy fonts — are
   untested. (J-016)
@@ -130,6 +153,9 @@ Each of these is a real gap. None should be described as working.
 - **Branch protection on `main` is not fully verified.** A rule exists and
   applies to `main`, but the three required checkboxes have not been read back.
   (J-020)
+- **`gh` here is still the work account.** The multi-service branch is local
+  only; personal auth or a personal `GH_TOKEN` is needed before any `gh` issue,
+  PR or remote command in this repo.
 
 ## Design tension, unresolved
 
