@@ -44,4 +44,5 @@ def test_allowance_never_mixes_credits_with_tokens():
 
 
 def test_spec_bundles_catalog():
-    assert "jfinder/model_catalog.toml" in Path("jfinder.spec").read_text(encoding="utf-8")
+    spec = Path("jfinder.spec").read_text(encoding="utf-8")
+    assert '("jfinder/model_catalog.toml", "jfinder")' in spec

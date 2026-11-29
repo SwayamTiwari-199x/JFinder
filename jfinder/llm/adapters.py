@@ -26,10 +26,10 @@ def _model_ids(body: object) -> list[str]:
 def _fail(exc: Exception, kind: str) -> LLMError:
     if isinstance(exc, httpx.TimeoutException):
         return LLMError("timed out")
-    if isinstance(exc, httpx.RequestError):
-        return LLMError("network error")
     if isinstance(exc, httpx.HTTPStatusError):
         return LLMError(status_label(exc.response.status_code, kind))
+    if isinstance(exc, (httpx.HTTPError, httpx.InvalidURL, ValueError)):
+        return LLMError("network error")
     return LLMError("bad response")
 
 
@@ -87,18 +87,18 @@ class OpenAICompatibleAdapter:
                 raise LLMError("bad response") from None
             except (KeyError, TypeError, ValueError):
                 raise LLMError("bad response") from None
-            except (httpx.HTTPStatusError, httpx.TimeoutException, httpx.RequestError) as exc:
+            except (httpx.HTTPError, httpx.InvalidURL, ValueError) as exc:
                 raise _fail(exc, "model") from None
         raise LLMError("bad response")
 
     def check_key(self) -> tuple[str, str]:
-        kind = "custom" if self.service_id == "custom" else self.kind
+        kind = "custom" if self.service_id not in load_catalog() else self.kind
         try:
             resp = self.http.get(
                 self._url(self._path("key_check_path", "/models")), headers=self._headers()
             )
             resp.raise_for_status()
-        except (httpx.HTTPStatusError, httpx.TimeoutException, httpx.RequestError) as exc:
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError) as exc:
             return _fail(exc, kind).label, ""
         try:
             body = resp.json()
@@ -116,7 +116,7 @@ class OpenAICompatibleAdapter:
             )
             resp.raise_for_status()
             body = resp.json()
-        except (httpx.HTTPStatusError, httpx.TimeoutException, httpx.RequestError, ValueError):
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError):
             return []
         return _model_ids(body)
 
@@ -165,7 +165,7 @@ class AnthropicAdapter:
                 continue
             except (KeyError, TypeError, ValueError):
                 raise LLMError("bad response") from None
-            except (httpx.HTTPStatusError, httpx.TimeoutException, httpx.RequestError) as exc:
+            except (httpx.HTTPError, httpx.InvalidURL, ValueError) as exc:
                 raise _fail(exc, "model") from None
         raise LLMError("bad response")
 
@@ -175,7 +175,7 @@ class AnthropicAdapter:
                 self._url(self._path("key_check_path", "/v1/models")), headers=self._headers()
             )
             resp.raise_for_status()
-        except (httpx.HTTPStatusError, httpx.TimeoutException, httpx.RequestError) as exc:
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError) as exc:
             return _fail(exc, "openai").label, ""
         try:
             body = resp.json()
@@ -196,7 +196,7 @@ class AnthropicAdapter:
             )
             resp.raise_for_status()
             body = resp.json()
-        except (httpx.HTTPStatusError, httpx.TimeoutException, httpx.RequestError, ValueError):
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError):
             return []
         return _model_ids(body)
 

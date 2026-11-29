@@ -85,7 +85,10 @@ class Router:
     def complete_json(self, system: str, user: str) -> dict:
         limited = True
         last_label = ""
+        broken: set[str] = set()
         for service, model in self._candidates():
+            if service.id in broken:
+                continue
             key = (service.id, model)
             now = time.monotonic()
             if self._cooldown_until.get(key, 0) > now:
@@ -102,6 +105,7 @@ class Router:
                     self._set(service.id, key="busy (429)", model="busy (429)")
                 elif label == "invalid key":
                     limited = False
+                    broken.add(service.id)
                     self._set(service.id, key="invalid key", model="tokens unknown")
                 else:
                     limited = False

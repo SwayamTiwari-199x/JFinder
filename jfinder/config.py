@@ -21,7 +21,7 @@ class Config:
     services: list[Service] = field(default_factory=list)
 
     def active_services(self) -> list[Service]:
-        if self.services:
+        if self.services or not self.llm_provider:
             return self.services
         return [
             Service(
@@ -42,7 +42,10 @@ class Config:
             k: v for k, v in data.items() if k in known and k != "services"
         }
         rows["services"] = [Service(**row) for row in data.get("services", [])]
-        return cls(**rows)
+        cfg = cls(**rows)
+        if not cfg.services and cfg.llm_provider:
+            cfg.services = cfg.active_services()
+        return cfg
 
     def save(self, path: Path) -> None:
         lines = ["# JFinder config. Keep this file private: it holds your API key.", ""]
@@ -60,13 +63,13 @@ class Config:
     @classmethod
     def from_env(cls, base: Config, env: Mapping[str, str]) -> Config:
         out = replace(base, services=[replace(s) for s in base.services])
+        if not out.services and out.llm_provider:
+            out.services = out.active_services()
         for field_name in ("llm_api_key", "llm_model", "adzuna_app_id", "adzuna_app_key"):
             key = f"JFINDER_{field_name.upper()}"
             if env.get(key):
                 setattr(out, field_name, env[key])
-        if env.get("JFINDER_LLM_API_KEY") or env.get("JFINDER_LLM_MODEL"):
-            if not out.services:
-                out.services = out.active_services()
+        if out.services and (env.get("JFINDER_LLM_API_KEY") or env.get("JFINDER_LLM_MODEL")):
             if env.get("JFINDER_LLM_API_KEY"):
                 out.services[0].api_key = env["JFINDER_LLM_API_KEY"]
             if env.get("JFINDER_LLM_MODEL"):

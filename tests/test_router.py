@@ -140,6 +140,30 @@ def test_refreshed_free_model_can_be_used():
     assert len(seen) == 1
 
 
+def test_invalid_key_skips_other_models_on_the_same_service():
+    calls = []
+
+    def handler(req):
+        calls.append(1)
+        return _response({}, 401)
+
+    r = Router(
+        [
+            Service(
+                id="openrouter",
+                api_key="bad",
+                selected_model="one:free",
+            )
+        ],
+        extra_models={"openrouter": ["two:free"]},
+        http=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    with pytest.raises(LLMError) as e:
+        r.complete_json("s", "u")
+    assert e.value.label == "invalid key"
+    assert len(calls) == 1
+
+
 def test_apply_check_updates_fixed_status_labels():
     r = Router([Service(id="groq", api_key="k", selected_model=FREE_GROQ)])
     r.apply_check("groq", "invalid key", "")

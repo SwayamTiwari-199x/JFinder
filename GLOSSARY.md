@@ -68,8 +68,8 @@ Other free models may still be tried.
 _Avoid_: retry delay, backoff, ban
 
 **Requirement hash**:
-The `content_hash` of a whole `Requirements` object. Identical requirements
-share one extraction across all jobs while keeping `extracted_by`.
+`sha256(title + "\n" + description)`. Identical posting text shares one stored
+`Requirements` row across all jobs while keeping `extracted_by`.
 _Avoid_: cache key, job id, dedupe id
 
 **Exhaustion**:

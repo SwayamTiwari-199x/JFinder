@@ -82,6 +82,14 @@ def test_identical_text_in_two_jobs_reuses_requirements(conn, now):
     ).fetchone()[0] != ""
 
 
+def test_reused_requirements_keep_stipend(conn, now):
+    raw = _raw(description="Python, 2028 batch. Stipend Rs. 20,000/month")
+    a = insert_raw(conn, raw, now)
+    b = insert_raw(conn, _raw(source_id="w2", company="Other", description=raw.description), now)
+    assert conn.execute("select stipend_min from jobs where id = ?", (a,)).fetchone()[0] == 20000
+    assert conn.execute("select stipend_min from jobs where id = ?", (b,)).fetchone()[0] == 20000
+
+
 def test_changed_description_extracts_again(conn, now):
     calls = []
 

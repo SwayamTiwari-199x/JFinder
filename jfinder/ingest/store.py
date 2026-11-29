@@ -7,6 +7,7 @@ from collections.abc import Callable
 from datetime import datetime
 
 from jfinder.extract.llm import extract_requirements
+from jfinder.extract.rules import extract
 from jfinder.extract.skills import default_taxonomy
 from jfinder.ingest.normalize import dedupe_key, normalize_city
 from jfinder.llm.router import FreeTokensExhausted
@@ -93,6 +94,11 @@ def insert_raw(
     ).fetchone()
     if shared is not None:
         _copy_requirements(conn, job_id, shared)
+        rules = extract(text, {}, {})
+        conn.execute(
+            "update jobs set stipend_min = ?, stipend_max = ? where id = ?",
+            (rules.stipend_min, rules.stipend_max, job_id),
+        )
     else:
         try:
             req = extract_requirements(text, default_taxonomy(), client)

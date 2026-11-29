@@ -19,7 +19,7 @@
   {% set row = status.get(service.id, {}) %}
   {% set label = service.label or catalog.get(service.id, {}).get("label", service.id) %}
   <div class="service" data-service="{{ service.id }}">
-    <h3>{{ label }} <span class="hint">{{ service.id }}</span>{% if service.allow_paid %} <span class="badge">paid allowed</span>{% endif %}</h3>
+    <h3>{{ label }} <span class="hint">{{ service.id }}</span></h3>
     <form method="post" action="/setup/llm" class="grid-form">
       <label>API key
         <input type="password" name="service_{{ service.id }}_api_key" placeholder="paste a new key">
@@ -30,16 +30,12 @@
           {% set models = catalog_models.get(service.id, []) %}
           {% if models %}
           {% for model_row in models %}
-          <option value="{{ model_row.id }}" {{ "selected" if service.selected_model == model_row.id else "" }}>{{ model_row.id }} — {{ "free" if model_row.free else "paid" }}</option>
+          <option value="{{ model_row.id }}" {{ "selected" if service.selected_model == model_row.id else "" }} {{ "disabled" if not model_row.free else "" }}>{{ model_row.id }} — {{ "free" if model_row.free else "paid" }}</option>
           {% endfor %}
           {% else %}
-          <option value="{{ service.selected_model }}">{{ service.selected_model or "no models yet" }} — paid</option>
+          <option value="{{ service.selected_model }}" disabled>{{ service.selected_model or "no models yet" }} — paid</option>
           {% endif %}
         </select>
-      </label>
-      <label class="check">
-        <input type="checkbox" name="service_{{ service.id }}_allow_paid" {{ "checked" if service.allow_paid else "" }}>
-        Show paid models as available
       </label>
       <div class="wide"><button class="btn" type="submit">Save {{ label }}</button></div>
     </form>
@@ -82,10 +78,10 @@
         <optgroup label="{{ catalog.get(sid, {}).get('label', sid) }}" data-service="{{ sid }}">
           {% if models %}
           {% for model_row in models %}
-          <option value="{{ model_row.id }}">{{ model_row.id }} — {{ "free" if model_row.free else "paid" }}</option>
+          <option value="{{ model_row.id }}" {{ "disabled" if not model_row.free else "" }}>{{ model_row.id }} — {{ "free" if model_row.free else "paid" }}</option>
           {% endfor %}
           {% else %}
-          <option value="">no bundled models — paid</option>
+          <option value="" disabled>no bundled models — paid</option>
           {% endif %}
         </optgroup>
         {% endfor %}
@@ -115,11 +111,12 @@
       <input type="text" name="default_city" value="{{ config.default_city }}" placeholder="Mumbai">
     </label>
     <label>Adzuna app ID
-      <input type="text" name="adzuna_app_id" value="{{ config.adzuna_app_id }}" placeholder="optional">
+      <input type="text" name="adzuna_app_id" placeholder="optional">
+      <span class="hint">Leave empty to keep a saved value.</span>
     </label>
     <label>Adzuna app key
-      <input type="password" name="adzuna_app_key" value="{{ config.adzuna_app_key }}">
-      <span class="hint">Free at developer.adzuna.com. Adds non-ATS employers; employer links still win.</span>
+      <input type="password" name="adzuna_app_key" placeholder="paste a new key">
+      <span class="hint">{{ adzuna_key_hint }} · Free at developer.adzuna.com. Adds non-ATS employers; employer links still win.</span>
     </label>
     <div class="wide"><button class="btn" type="submit">Save settings</button></div>
   </form>

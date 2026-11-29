@@ -128,8 +128,8 @@ touches nothing else.
 ## Fixed
 
 ### J-022 — Settings held one provider and echoed the saved key — `FIXED` 2026-11-30
-`config.toml` now holds a service registry with a per-service key, selected model
-and `allow_paid` flag. Settings renders grouped free/paid model pickers, a
+`config.toml` now holds a service registry with a per-service key and selected
+model. Settings renders grouped free/paid pickers with paid entries disabled, a
 `saved ····last4` / `set by environment` hint and no key values. Key checks use
 metadata endpoints only; key, model and allowance lines use fixed safe labels,
 never raw exception text, bodies, URLs or key material. A `busy (429)` model

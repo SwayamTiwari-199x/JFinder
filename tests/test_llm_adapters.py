@@ -127,6 +127,31 @@ def test_list_models_returns_ids_only():
     assert a.list_models() == ["new-1", "new-2"]
 
 
+def test_custom_service_without_metadata_endpoint_is_not_checked():
+    def handler(req):
+        return httpx.Response(404)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as http:
+        known = OpenAICompatibleAdapter("https://x.example/v1", "k", http, service_id="groq")
+        custom = adapter_for(
+            Service(id="ollama", kind="openai", base_url="https://x.example/v1", api_key="k"),
+            http,
+        )
+        assert known.check_key()[0] == "http error (404)"
+        assert custom.check_key()[0] == "not checked"
+
+
+def test_invalid_base_url_returns_fixed_network_error():
+    with httpx.Client() as http:
+        a = OpenAICompatibleAdapter("http://[::1", "k", http)
+        assert a.check_key() == ("network error", "")
+        assert a.list_models() == []
+        with pytest.raises(LLMError) as e:
+            a.complete_json("m", "s", "u")
+        assert e.value.label == "network error"
+        assert "http://" not in str(e.value)
+
+
 def test_adapter_for_dispatches_on_service_kind():
     http = httpx.Client()
     assert isinstance(adapter_for(Service(id="groq", api_key="k"), http), OpenAICompatibleAdapter)

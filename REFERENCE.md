@@ -83,7 +83,8 @@ produce HTTP 429. Hence `max_pages=10` in `fetch_workday`.
 | Google Gemini | `aistudio.google.com` | no |
 | Adzuna | `developer.adzuna.com` | no |
 
-Gemini's free tier trains on submitted input. Groq is the default for that reason.
+Google says Gemini's free tier uses submitted content to improve its products.
+Groq is the default; Groq says inference inputs are not retained by default.
 
 ## Degree enum
 

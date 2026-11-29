@@ -19,9 +19,10 @@ Last updated: 2026-11-30.
   requirements that were read and the flags where the student does not match.
 - v1 deliberately excludes: auto-apply, cover letters, alerts, resume rewriting,
   accounts, hosting, a macOS build.
-- Model calls are free-only by default: Groq is the default service, Gemini is
-  selectable and labelled as training on input, and paid models are never called
-  automatically. Zero keys still work through rules-based extraction.
+- Model calls are free-only in v1: Groq is the default service, Gemini is
+  selectable, and Google's free tier says submitted content is used to improve its
+  products. Paid models are disabled in Settings and never called. Zero keys still
+  work through rules-based extraction.
 - The UI is accepted but not liked by its owner; a redesign is planned.
 
 ## Architecture
@@ -43,17 +44,17 @@ Last updated: 2026-11-30.
   stored, logged or rendered, because Adzuna puts keys in its request URL.
 - `runs.reason` holds the safe label for a failed source. Existing databases get
   the column on startup through a guarded `ALTER TABLE`.
-- `config.toml` holds a service registry: each service has its own key, selected
-  model and `allow_paid` flag. `JFINDER_*` values are merged for use only and are
-  never written back; Settings labels them `set by environment`.
+- `config.toml` holds a service registry: each service has its own key and selected
+  model. Paid options are disabled in v1; `JFINDER_*` values are merged for use only
+  and are never written back; Settings labels them `set by environment`.
 - `model_catalog.toml` bundles free model ids and metadata paths. Settings groups
   models by service and marks each free or paid; refreshed ids are merged into
   the picker and the router's candidate set.
 - The router calls free models only. A `busy (429)` model cools down for 60
   seconds; exhaustion is reported with the fixed sentence, never a paid fallback.
   All status text comes from a fixed label set.
-- A `content_hash` over the whole `Requirements` object lets one LLM extraction
-  be reused by every posting with identical requirements, keeping `extracted_by`.
+- `sha256(title + "\n" + description)` lets one LLM extraction be reused by every
+  posting with the same title and description, keeping `extracted_by`.
 
 ## Verification status
 

@@ -46,7 +46,7 @@ Out of scope:
 |---|---|
 | Provider transport | One OpenAI-compatible adapter for Groq, Gemini, OpenRouter and custom services |
 | Anthropic | One separate native Messages adapter; no attempt to force it through OpenAI compatibility |
-| Free-only guarantee | Automatic fallback is restricted to free models; paid models need explicit user choice |
+| Free-only guarantee | v1 calls free models only; paid entries are shown but disabled, with no paid route |
 | Default model | Lowest local catalog rank among free models, then service order; no live pricing lookup |
 | Status labels | Fixed labels only; never raw exception text, URLs, response bodies or key material |
 | Token counts | Show only values exposed by the provider; otherwise `unknown` |
@@ -146,8 +146,8 @@ Rules:
 - Env-sourced values are never written to `config.toml`: Save writes stored values, not the
   effective env-overridden ones. A key set by env shows as `set by environment`.
 - Removing a service is an explicit user action and deletes its stored key.
-- `allow_paid` is per service and defaults to `false`. It must be checked deliberately in the UI;
-  the router never sets it.
+- v1 is free-only. `allow_paid` remains in stored configs for compatibility, but Settings has no
+  paid toggle and the router never calls a paid model.
 
 ### 5.3 Local catalog
 
@@ -203,10 +203,9 @@ Candidate order:
 2. Other free models from the same service, by catalog rank.
 3. Other registered services' free models, by service order then catalog rank.
 
-`allow_paid` is per service. Paid models are candidates only when that service has
-`allow_paid = true` **and** the user picked that model explicitly. They are never part of automatic
-fallback. A paid call always renders a visible `paid` badge in Settings before use. Anthropic has
-no free models, so it never participates in free fallback.
+v1 has no paid route. Paid models are disabled in Settings and are never candidates, even when
+explicitly selected. `allow_paid` is retained only for config compatibility. Anthropic has no free
+models, so it never participates in free fallback.
 
 Per-call handling:
 

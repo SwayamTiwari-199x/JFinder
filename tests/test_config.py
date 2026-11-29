@@ -56,3 +56,23 @@ def test_from_env_does_not_mutate_stored_config(tmp_path):
     out = Config.from_env(Config.load(p), {"JFINDER_LLM_API_KEY": "secret"})
     assert out.active_services()[0].api_key == "secret"
     assert Config.load(p).services[0].api_key == ""
+
+
+def test_legacy_load_materializes_service_for_editing(tmp_path):
+    p = tmp_path / "config.toml"
+    Config(llm_provider="groq", llm_api_key="k", llm_model="m").save(p)
+    cfg = Config.load(p)
+    assert len(cfg.services) == 1
+    assert cfg.services[0].api_key == "k" and cfg.services[0].selected_model == "m"
+
+
+def test_legacy_config_respects_per_service_environment(tmp_path):
+    p = tmp_path / "config.toml"
+    Config(llm_provider="groq", llm_api_key="saved", llm_model="m").save(p)
+    out = Config.from_env(
+        Config.load(p),
+        {"JFINDER_GROQ_API_KEY": "envkey", "JFINDER_GROQ_MODEL": "env-model"},
+    )
+    assert out.active_services()[0].api_key == "envkey"
+    assert out.active_services()[0].selected_model == "env-model"
+    assert Config.load(p).services[0].api_key == "saved"

@@ -24,8 +24,8 @@ from jfinder.ingest.normalize import normalize_city
 from jfinder.ingest.runner import refresh
 from jfinder.ingest.sources import build_sources
 from jfinder.ingest.store import insert_raw, load_requirements
-from jfinder.llm.adapters import adapter_for
-from jfinder.llm.router import Router
+from jfinder.llm.adapters import LLMError, adapter_for
+from jfinder.llm.router import FreeTokensExhausted, Router
 from jfinder.match import evaluate
 from jfinder.model_catalog import load_catalog, models_for
 from jfinder.models import Flag, Job, Profile, RawJob, Requirements, Service
@@ -255,14 +255,19 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
 
         current = _load_profile(conn)
         llm = client()
+        error = ""
         if llm.enabled:
-            data = parse_resume(text, llm)
-            current.name = data.get("name") or current.name
-            current.degree = data.get("degree") or current.degree
-            current.specialisation = data.get("specialisation") or current.specialisation
-            current.year_of_study = data.get("year_of_study") or current.year_of_study
-            current.graduation_year = data.get("graduation_year") or current.graduation_year
-            current.cities = [data["city"]] if data.get("city") else current.cities
+            try:
+                data = parse_resume(text, llm)
+            except (FreeTokensExhausted, LLMError) as exc:
+                error = str(exc)
+            else:
+                current.name = data.get("name") or current.name
+                current.degree = data.get("degree") or current.degree
+                current.specialisation = data.get("specialisation") or current.specialisation
+                current.year_of_study = data.get("year_of_study") or current.year_of_study
+                current.graduation_year = data.get("graduation_year") or current.graduation_year
+                current.cities = [data["city"]] if data.get("city") else current.cities
         rules = extract(text, {}, default_taxonomy())
         if not current.degree and rules.degree_types:
             current.degree = sorted(rules.degree_types)[0]
@@ -270,7 +275,7 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
             current.graduation_year = sorted(rules.grad_years)[0]
         current.skills = current.skills | rules.skills
         _save_profile(conn, current)
-        return render(request, "profile.html", saved=1)
+        return render(request, "profile.html", saved=0 if error else 1, error=error)
 
     @app.get("/job/{job_id}", response_class=HTMLResponse)
     def job_detail(request: Request, job_id: int):
@@ -304,26 +309,33 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
 
     @app.get("/paste", response_class=HTMLResponse)
     def paste_page(request: Request):
-        return render(request, "paste.html")
+        return render(request, "paste.html", values={})
 
     @app.post("/paste")
     async def paste_submit(request: Request):
         form = await request.form()
-        city = str(form.get("city", "")).strip()
-        job_id = insert_raw(
-            conn,
-            RawJob(
-                source="paste",
-                source_id=str(uuid.uuid4()),
-                company=str(form.get("company", "")).strip() or "Unknown",
-                title=str(form.get("title", "")).strip() or "Untitled",
-                locations=[city] if city else [],
-                description=str(form.get("description", "")),
-                apply_url=str(form.get("apply_url", "")).strip(),
-            ),
-            datetime.now(),
-            client(),
-        )
+        values = {
+            name: str(form.get(name, ""))
+            for name in ("company", "title", "city", "apply_url", "description")
+        }
+        city = values["city"].strip()
+        try:
+            job_id = insert_raw(
+                conn,
+                RawJob(
+                    source="paste",
+                    source_id=str(uuid.uuid4()),
+                    company=values["company"].strip() or "Unknown",
+                    title=values["title"].strip() or "Untitled",
+                    locations=[city] if city else [],
+                    description=values["description"],
+                    apply_url=values["apply_url"].strip(),
+                ),
+                datetime.now(),
+                client(),
+            )
+        except (FreeTokensExhausted, LLMError) as exc:
+            return render(request, "paste.html", error=str(exc), values=values)
         return RedirectResponse(f"/job/{job_id}", status_code=303)
 
     @app.get("/demo", response_class=HTMLResponse)
@@ -374,12 +386,19 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
                 hints[service.id] = f"saved ····{service.api_key[-4:]}"
             else:
                 hints[service.id] = "no key saved"
+        if os.environ.get("JFINDER_ADZUNA_APP_KEY"):
+            adzuna_key_hint = "set by environment"
+        elif stored.adzuna_app_key:
+            adzuna_key_hint = "saved"
+        else:
+            adzuna_key_hint = "no key saved"
         return render(
             request,
             "setup.html",
             config=cfg,
             services=services,
             hints=hints,
+            adzuna_key_hint=adzuna_key_hint,
             catalog=app.state.catalog,
             catalog_models=app.state.catalog_models,
             status=app.state.service_status,
@@ -393,9 +412,13 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
     async def setup_llm(request: Request):
         form = await request.form()
         cfg = Config.load(app.state.config_path)
-        for name in ("default_city", "adzuna_app_id", "adzuna_app_key"):
-            if name in form:
-                setattr(cfg, name, str(form.get(name, "")).strip())
+        if "default_city" in form:
+            cfg.default_city = str(form.get("default_city", "")).strip()
+        if "adzuna_app_id" in form and not os.environ.get("JFINDER_ADZUNA_APP_ID"):
+            cfg.adzuna_app_id = str(form.get("adzuna_app_id", "")).strip()
+        key = str(form.get("adzuna_app_key", "")).strip()
+        if key and not os.environ.get("JFINDER_ADZUNA_APP_KEY"):
+            cfg.adzuna_app_key = key
         requested = str(form.get("new_service", "")).strip()
         new_id = (
             str(form.get("custom_id", "")).strip() if requested == "custom" else requested
@@ -417,8 +440,6 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
             model = form.get(f"{prefix}_selected_model")
             if model is not None and str(model).strip():
                 service.selected_model = str(model).strip()
-            if f"{prefix}_selected_model" in form:
-                service.allow_paid = f"{prefix}_allow_paid" in form
         cfg.save(app.state.config_path)
         app.state.service_status = _status_for(cfg.active_services())
         return RedirectResponse("/setup?saved=1", status_code=303)
@@ -474,7 +495,9 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
         cfg = Config.load(app.state.config_path)
         cfg.services = [s for s in cfg.services if s.id != sid]
         if not cfg.services and cfg.llm_provider == sid:
+            cfg.llm_provider = ""
             cfg.llm_api_key = ""
+            cfg.llm_model = ""
         cfg.save(app.state.config_path)
         app.state.service_status.pop(sid, None)
         return RedirectResponse("/setup", status_code=303)

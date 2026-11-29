@@ -61,11 +61,12 @@ the requirements".
 
 If you want the fallback, both options below have a free tier and need no card:
 
-- **Groq** — <https://console.groq.com> — default, `openai/gpt-oss-20b`. Does not
-  train on your input.
-- **Google Gemini** — <https://aistudio.google.com> — selectable. Its free tier
-  **does** use your input for training, which matters because the input can be
-  your resume. Pick Groq if that bothers you.
+- **Groq** — <https://console.groq.com> — default, `openai/gpt-oss-20b`. Groq says
+  inference inputs are not retained by default; JFinder makes no stronger
+  training claim.
+- **Google Gemini** — <https://aistudio.google.com> — selectable. Google says its
+  free tier uses submitted content to improve its products, which matters because
+  the input can be your resume. Pick Groq if that bothers you.
 
 Paste the key into **Settings**. It is written to `config.toml` beside the app and
 sent only to the provider you chose. If you would rather keep it out of a file,

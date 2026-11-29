@@ -4,7 +4,7 @@ import os
 datas = [
     ("jfinder/templates", "jfinder/templates"),
     ("jfinder/static", "jfinder/static"),
-    ("jfinder/model_catalog.toml", "jfinder/model_catalog.toml"),
+    ("jfinder/model_catalog.toml", "jfinder"),
     ("skills.toml", "."),
 ]
 if os.path.exists("companies.seed.toml"):
