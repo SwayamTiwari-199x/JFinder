@@ -28,6 +28,7 @@ def refresh(
         "updated": 0,
         "errors": 0,
         "failures": [],
+        "exhausted": False,
     }
     for source in sources:
         name = source.name
@@ -35,7 +36,13 @@ def refresh(
         try:
             raws = source.fetch()
             for raw in raws:
-                insert_raw(conn, raw, now, client)
+                insert_raw(
+                    conn,
+                    raw,
+                    now,
+                    client,
+                    on_exhausted=lambda: stats.__setitem__("exhausted", True),
+                )
         except Exception as exc:
             reason = failure_reason(exc)
             logger.warning("source %s failed: %s", name, reason)

@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from jfinder.ingest.store import insert_raw, load_requirements, save_requirements
+from jfinder.llm.router import FreeTokensExhausted
 from jfinder.models import RawJob, Requirements
 
 
@@ -61,3 +62,56 @@ def test_requirements_round_trip(conn, now):
 def test_missing_description_yields_unclear(conn, now):
     job_id = insert_raw(conn, _raw(description=""), now)
     assert load_requirements(conn, job_id).degree_types == set()
+
+
+def test_identical_text_in_two_jobs_reuses_requirements(conn, now):
+    calls = []
+
+    class Spy:
+        enabled = True
+
+        def complete_json(self, system, user):
+            calls.append(user)
+            return {"degree_types": ["ANY"], "grad_years": [2028]}
+
+    a = insert_raw(conn, _raw(source_id="w1"), now, Spy())
+    b = insert_raw(conn, _raw(source_id="w2", company="Other"), now, Spy())
+    assert len(calls) == 1
+    assert conn.execute(
+        "select content_hash from requirements where job_id = ?", (b,)
+    ).fetchone()[0] != ""
+
+
+def test_changed_description_extracts_again(conn, now):
+    calls = []
+
+    class Spy:
+        enabled = True
+
+        def complete_json(self, system, user):
+            calls.append(user)
+            return {"grad_years": [2028]}
+
+    insert_raw(conn, _raw(description="Python"), now, Spy())
+    insert_raw(conn, _raw(source_id="w2", description="Java"), now, Spy())
+    assert len(calls) == 2
+
+
+def test_exhaustion_keeps_job_with_rules_only_and_sets_flag(conn, now):
+    class Out:
+        enabled = True
+
+        def complete_json(self, system, user):
+            raise FreeTokensExhausted(FreeTokensExhausted.message)
+
+    flags = []
+    insert_raw(
+        conn,
+        _raw(description="Python, 2028 batch"),
+        now,
+        Out(),
+        on_exhausted=lambda: flags.append(1),
+    )
+    assert conn.execute("select count(*) c from requirements").fetchone()["c"] == 1
+    assert flags == [1]
+    assert load_requirements(conn, 1).extracted_by == "rules"

@@ -32,6 +32,21 @@ def test_init_schema_adds_reason_to_existing_runs_table(tmp_path):
     assert conn.execute("select reason from runs").fetchone()["reason"] == "busy (429)"
 
 
+def test_init_schema_adds_content_hash_to_existing_requirements_table(tmp_path):
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.execute(
+        "create table requirements (job_id integer primary key, extracted_by text not null)"
+    )
+    old.commit()
+    old.close()
+
+    conn = connect(path)
+    init_schema(conn)
+    columns = {r["name"] for r in conn.execute("PRAGMA table_info(requirements)")}
+    assert "content_hash" in columns
+
+
 def test_saved_is_one_row_per_job(conn):
     conn.execute(
         "insert into jobs (company, title, first_seen, last_seen, dedupe_key) "

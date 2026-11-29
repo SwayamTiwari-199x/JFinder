@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS requirements (
     grad_years_json    TEXT NOT NULL DEFAULT '[]',
     exp_years          INTEGER,
     skills_json        TEXT NOT NULL DEFAULT '[]',
-    extracted_by       TEXT NOT NULL DEFAULT 'rules'
+    extracted_by       TEXT NOT NULL DEFAULT 'rules',
+    content_hash       TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS profile (
@@ -89,4 +90,13 @@ def init_schema(conn: sqlite3.Connection) -> None:
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(runs)")}
     if "reason" not in columns:
         conn.execute("ALTER TABLE runs ADD COLUMN reason TEXT NOT NULL DEFAULT ''")
+    req_columns = {row["name"] for row in conn.execute("PRAGMA table_info(requirements)")}
+    if "content_hash" not in req_columns:
+        conn.execute(
+            "ALTER TABLE requirements ADD COLUMN content_hash TEXT NOT NULL DEFAULT ''"
+        )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_requirements_content_hash"
+        " ON requirements(content_hash)"
+    )
     conn.commit()

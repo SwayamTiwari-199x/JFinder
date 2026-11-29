@@ -5,6 +5,7 @@ import httpx
 from jfinder.ingest.runner import deactivate_stale, refresh
 from jfinder.ingest.sources import Source
 from jfinder.ingest.store import insert_raw
+from jfinder.llm.router import FreeTokensExhausted
 from jfinder.models import RawJob
 
 
@@ -73,6 +74,19 @@ def test_failed_source_reason_is_recorded(conn, now):
     assert run["source"] == "greenhouse:acme"
     assert run["reason"] == "busy (429)"
     assert "SECRETKEY" not in run["reason"]
+
+
+def test_refresh_reports_exhausted_without_failing_source(conn, now):
+    class Out:
+        enabled = True
+
+        def complete_json(self, system, user):
+            raise FreeTokensExhausted(FreeTokensExhausted.message)
+
+    stats = refresh(conn, [Source("workday", lambda: [_raw()])], now, Out())
+    assert stats["exhausted"] is True
+    assert stats["errors"] == 0
+    assert conn.execute("select extracted_by from requirements").fetchone()[0] == "rules"
 
 
 def test_refresh_deactivates_stale_jobs(conn, now):
