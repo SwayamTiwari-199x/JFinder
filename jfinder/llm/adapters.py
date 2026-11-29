@@ -47,6 +47,7 @@ class OpenAICompatibleAdapter:
         self.http = http or httpx.Client(timeout=60)
         self.kind = kind
         self.service_id = service_id
+        self.allowance = ""
 
     def _url(self, path: str) -> str:
         return f"{self.base_url.rstrip('/')}{path}"
@@ -77,6 +78,7 @@ class OpenAICompatibleAdapter:
                     payload.pop("response_format")
                     continue
                 resp.raise_for_status()
+                self.allowance = parse_allowance(self.service_id, dict(resp.headers))
                 content = resp.json()["choices"][0]["message"]["content"]
                 return json.loads(content)
             except json.JSONDecodeError:
@@ -131,6 +133,7 @@ class AnthropicAdapter:
         self.api_key = api_key
         self.http = http or httpx.Client(timeout=60)
         self.service_id = service_id
+        self.allowance = ""
 
     def _url(self, path: str) -> str:
         return f"{self.base_url.rstrip('/')}{path}"
@@ -155,6 +158,7 @@ class AnthropicAdapter:
                     self._url("/v1/messages"), json=payload, headers=self._headers()
                 )
                 resp.raise_for_status()
+                self.allowance = parse_allowance(self.service_id, dict(resp.headers))
                 text = resp.json()["content"][0]["text"]
                 return json.loads(text)
             except json.JSONDecodeError:
