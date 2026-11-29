@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-import json
-
 import httpx
 
 from jfinder.config import Config
 from jfinder.extract.rules import extract
+from jfinder.llm.router import Router
 from jfinder.models import Requirements
 
 DEGREE_ENUM = {"ENGINEERING_UG", "BSC", "BVOC", "BCA", "MCA", "MTECH", "MSC", "ANY"}
@@ -25,40 +24,20 @@ remote is true or false. Never guess: use an empty list or null when the posting
 
 
 class LLMClient:
-    def __init__(self, config: Config, http: httpx.Client | None = None):
+    def __init__(
+        self, config: Config, http: httpx.Client | None = None, router: Router | None = None
+    ):
         self.config = config
-        self._http = http
+        self.router = router or Router(config.active_services(), http=http)
 
     @property
     def enabled(self) -> bool:
-        return bool(self.config.llm_api_key)
+        return any(service.api_key for service in self.config.active_services())
 
     def complete_json(self, system: str, user: str) -> dict:
         if not self.enabled:
             return {}
-        payload = {
-            "model": self.config.llm_model,
-            "temperature": 0,
-            "response_format": {"type": "json_object"},
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": user[:8000]},
-            ],
-        }
-        headers = {"Authorization": f"Bearer {self.config.llm_api_key}"}
-        url = f"{self.config.llm_base_url.rstrip('/')}/chat/completions"
-        http = self._http or httpx.Client(timeout=60)
-
-        last_error: Exception | None = None
-        for _ in range(2):
-            resp = http.post(url, json=payload, headers=headers)
-            resp.raise_for_status()
-            content = resp.json()["choices"][0]["message"]["content"]
-            try:
-                return json.loads(content)
-            except json.JSONDecodeError as exc:
-                last_error = exc
-        raise RuntimeError(f"the model did not return JSON: {last_error}")
+        return self.router.complete_json(system, user)
 
 
 def parse_resume(text: str, client: LLMClient) -> dict:

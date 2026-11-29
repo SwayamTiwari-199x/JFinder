@@ -5,6 +5,8 @@ import pytest
 
 from jfinder.config import Config
 from jfinder.extract.llm import LLMClient, extract_requirements, extract_with_llm, parse_resume
+from jfinder.llm.adapters import LLMError
+from jfinder.models import Service
 
 RESUME_JSON = {
     "name": "Swayam",
@@ -61,11 +63,16 @@ def test_rules_alone_when_requirements_known():
     assert req.grad_years == {2027} and req.extracted_by == "rules"
 
 
-def test_bad_key_raises_with_status():
+def test_bad_key_raises_fixed_label():
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(401, json={"error": "bad key"})
 
     http = httpx.Client(transport=httpx.MockTransport(handler))
     client = LLMClient(Config(llm_api_key="bad"), http)
-    with pytest.raises(httpx.HTTPStatusError):
+    with pytest.raises(LLMError) as e:
         client.complete_json("s", "u")
+    assert e.value.label == "invalid key"
+
+
+def test_service_only_key_enables_client():
+    assert LLMClient(Config(services=[Service(id="groq", api_key="k")])).enabled
