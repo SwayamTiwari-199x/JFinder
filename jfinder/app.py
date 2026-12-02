@@ -4,6 +4,7 @@ import json
 import os
 import threading
 import uuid
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -19,16 +20,15 @@ from jfinder.extract.llm import LLMClient, parse_resume
 from jfinder.extract.pdf import NoTextLayer, pdf_text
 from jfinder.extract.rules import extract
 from jfinder.extract.skills import default_taxonomy
-from jfinder.ingest.adzuna import fetch_adzuna
-from jfinder.ingest.base import Adapter
-from jfinder.ingest.greenhouse import fetch_greenhouse
-from jfinder.ingest.lever import fetch_lever
 from jfinder.ingest.normalize import normalize_city
 from jfinder.ingest.runner import refresh
+from jfinder.ingest.sources import build_sources
 from jfinder.ingest.store import insert_raw, load_requirements
-from jfinder.ingest.workday import fetch_workday
+from jfinder.llm.adapters import LLMError, adapter_for
+from jfinder.llm.router import FreeTokensExhausted, Router
 from jfinder.match import evaluate
-from jfinder.models import Flag, Job, Profile, RawJob, Requirements
+from jfinder.model_catalog import load_catalog, models_for
+from jfinder.models import Flag, Job, Profile, RawJob, Requirements, Service
 
 BASE = Path(__file__).parent
 DEGREES = [
@@ -41,13 +41,39 @@ DEGREES = [
     ("MSC", "M.Sc"),
     ("ANY", "Any degree"),
 ]
-PROVIDERS = {
-    "groq": ("https://api.groq.com/openai/v1", "openai/gpt-oss-20b"),
-    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/", "gemini-2.0-flash"),
-}
-
-
 DEGREE_LABELS = {value: label for value, label in DEGREES}
+
+_app_state = None
+
+
+def config() -> Config:
+    return Config.from_env(Config.load(_app_state.config_path), os.environ)
+
+
+def client() -> LLMClient:
+    cfg = config()
+    extra_models = {
+        sid: [row["id"] for row in rows]
+        for sid, rows in _app_state.catalog_models.items()
+    }
+    router = Router(
+        cfg.active_services(),
+        catalog=load_catalog(),
+        extra_models=extra_models,
+        http=httpx.Client(timeout=60),
+    )
+    return LLMClient(cfg, router=router)
+
+
+def _status_for(services: list[Service]) -> dict[str, dict[str, str]]:
+    return {
+        service.id: {
+            "key": service.key_state or "not checked",
+            "model": "available",
+            "allowance": "tokens unknown",
+        }
+        for service in services
+    }
 
 
 def flag_text(flag: Flag) -> str:
@@ -141,54 +167,8 @@ def _results(conn, profile: Profile) -> dict[str, list[tuple[Job, object]]]:
     return groups
 
 
-def _build_adapters(companies_path: Path, config: Config) -> list[Adapter]:
-    if not companies_path.exists():
-        return []
-    import tomllib
-
-    data = tomllib.loads(companies_path.read_text(encoding="utf-8"))
-    http = httpx.Client(timeout=20, follow_redirects=True)
-    adapters: list[Adapter] = []
-
-    def named(name, fn):
-        def run():
-            return fn()
-
-        run.__name__ = name
-        return run
-
-    for entry in data.get("workday", []):
-        adapters.append(
-            named(
-                f"workday:{entry['tenant']}",
-                lambda e=entry: fetch_workday(e["tenant"], e["wd"], e["site"], http, e.get("name")),
-            )
-        )
-    for entry in data.get("greenhouse", []):
-        adapters.append(
-            named(
-                f"greenhouse:{entry['token']}",
-                lambda e=entry: fetch_greenhouse(e["token"], http, e.get("name")),
-            )
-        )
-    for entry in data.get("lever", []):
-        adapters.append(
-            named(
-                f"lever:{entry['company']}",
-                lambda e=entry: fetch_lever(e["company"], http, e.get("name")),
-            )
-        )
-    if config.adzuna_app_id and config.adzuna_app_key:
-        adapters.append(
-            named(
-                "adzuna",
-                lambda: fetch_adzuna(config.adzuna_app_id, config.adzuna_app_key, http),
-            )
-        )
-    return adapters
-
-
 def create_app(db_path: Path, config_path: Path, companies_path: Path | None = None) -> FastAPI:
+    global _app_state
     app = FastAPI(title="JFinder", docs_url=None, redoc_url=None)
     templates = Jinja2Templates(directory=str(BASE / "templates"))
     templates.env.filters["flag_text"] = flag_text
@@ -201,19 +181,20 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
     app.state.config_path = Path(config_path)
     app.state.companies_path = Path(companies_path or Path(config_path).parent / "companies.toml")
     app.state.refreshing = False
-    app.state.last_refresh: dict[str, int] | None = None
+    app.state.last_refresh: dict[str, object] | None = None
+    app.state.catalog = load_catalog()
+    app.state.catalog_models = {
+        sid: models_for(sid) for sid in app.state.catalog
+    }
+    app.state.service_status: dict[str, dict[str, str]] = {}
+    _app_state = app.state
+    app.state.service_status = _status_for(config().active_services())
 
-    def config() -> Config:
-        return Config.from_env(Config.load(app.state.config_path), os.environ)
-
-    def client() -> LLMClient:
-        return LLMClient(config())
-
-    def render(request: Request, template: str, status: int = 200, **ctx) -> HTMLResponse:
+    def render(request: Request, template: str, status_code: int = 200, **ctx) -> HTMLResponse:
         profile = _load_profile(conn)
         base = {"request": request, "profile": profile, "degrees": DEGREES}
         base.update(ctx)
-        return templates.TemplateResponse(request, template, base, status_code=status)
+        return templates.TemplateResponse(request, template, base, status_code=status_code)
 
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request):
@@ -235,12 +216,12 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
         study = _int_or_none(form.get("year_of_study"))
         if year is None or not 2000 <= year <= 2100:
             return render(
-                request, "profile.html", status=400,
+                request, "profile.html", status_code=400,
                 error="Graduation year must be a year like 2028", saved=0,
             )
         if study is None or not 1 <= study <= 5:
             return render(
-                request, "profile.html", status=400,
+                request, "profile.html", status_code=400,
                 error="Year of study must be 1–5", saved=0,
             )
 
@@ -274,14 +255,19 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
 
         current = _load_profile(conn)
         llm = client()
+        error = ""
         if llm.enabled:
-            data = parse_resume(text, llm)
-            current.name = data.get("name") or current.name
-            current.degree = data.get("degree") or current.degree
-            current.specialisation = data.get("specialisation") or current.specialisation
-            current.year_of_study = data.get("year_of_study") or current.year_of_study
-            current.graduation_year = data.get("graduation_year") or current.graduation_year
-            current.cities = [data["city"]] if data.get("city") else current.cities
+            try:
+                data = parse_resume(text, llm)
+            except (FreeTokensExhausted, LLMError) as exc:
+                error = str(exc)
+            else:
+                current.name = data.get("name") or current.name
+                current.degree = data.get("degree") or current.degree
+                current.specialisation = data.get("specialisation") or current.specialisation
+                current.year_of_study = data.get("year_of_study") or current.year_of_study
+                current.graduation_year = data.get("graduation_year") or current.graduation_year
+                current.cities = [data["city"]] if data.get("city") else current.cities
         rules = extract(text, {}, default_taxonomy())
         if not current.degree and rules.degree_types:
             current.degree = sorted(rules.degree_types)[0]
@@ -289,7 +275,7 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
             current.graduation_year = sorted(rules.grad_years)[0]
         current.skills = current.skills | rules.skills
         _save_profile(conn, current)
-        return render(request, "profile.html", saved=1)
+        return render(request, "profile.html", saved=0 if error else 1, error=error)
 
     @app.get("/job/{job_id}", response_class=HTMLResponse)
     def job_detail(request: Request, job_id: int):
@@ -323,26 +309,33 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
 
     @app.get("/paste", response_class=HTMLResponse)
     def paste_page(request: Request):
-        return render(request, "paste.html")
+        return render(request, "paste.html", values={})
 
     @app.post("/paste")
     async def paste_submit(request: Request):
         form = await request.form()
-        city = str(form.get("city", "")).strip()
-        job_id = insert_raw(
-            conn,
-            RawJob(
-                source="paste",
-                source_id=str(uuid.uuid4()),
-                company=str(form.get("company", "")).strip() or "Unknown",
-                title=str(form.get("title", "")).strip() or "Untitled",
-                locations=[city] if city else [],
-                description=str(form.get("description", "")),
-                apply_url=str(form.get("apply_url", "")).strip(),
-            ),
-            datetime.now(),
-            client(),
-        )
+        values = {
+            name: str(form.get(name, ""))
+            for name in ("company", "title", "city", "apply_url", "description")
+        }
+        city = values["city"].strip()
+        try:
+            job_id = insert_raw(
+                conn,
+                RawJob(
+                    source="paste",
+                    source_id=str(uuid.uuid4()),
+                    company=values["company"].strip() or "Unknown",
+                    title=values["title"].strip() or "Untitled",
+                    locations=[city] if city else [],
+                    description=values["description"],
+                    apply_url=values["apply_url"].strip(),
+                ),
+                datetime.now(),
+                client(),
+            )
+        except (FreeTokensExhausted, LLMError) as exc:
+            return render(request, "paste.html", error=str(exc), values=values)
         return RedirectResponse(f"/job/{job_id}", status_code=303)
 
     @app.get("/demo", response_class=HTMLResponse)
@@ -379,11 +372,36 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
 
     @app.get("/setup", response_class=HTMLResponse)
     def setup_page(request: Request, saved: int = 0, error: str = ""):
+        cfg = config()
+        services = cfg.active_services()
+        stored = Config.load(app.state.config_path)
+        hints = {}
+        for service in services:
+            env_key = os.environ.get(f"JFINDER_{service.id.upper().replace('-', '_')}_API_KEY")
+            if not env_key and not stored.services and service.id == cfg.llm_provider:
+                env_key = os.environ.get("JFINDER_LLM_API_KEY")
+            if env_key:
+                hints[service.id] = "set by environment"
+            elif service.api_key:
+                hints[service.id] = f"saved ····{service.api_key[-4:]}"
+            else:
+                hints[service.id] = "no key saved"
+        if os.environ.get("JFINDER_ADZUNA_APP_KEY"):
+            adzuna_key_hint = "set by environment"
+        elif stored.adzuna_app_key:
+            adzuna_key_hint = "saved"
+        else:
+            adzuna_key_hint = "no key saved"
         return render(
             request,
             "setup.html",
-            config=config(),
-            providers=PROVIDERS,
+            config=cfg,
+            services=services,
+            hints=hints,
+            adzuna_key_hint=adzuna_key_hint,
+            catalog=app.state.catalog,
+            catalog_models=app.state.catalog_models,
+            status=app.state.service_status,
             saved=saved,
             error=error,
             companies=app.state.companies_path.exists(),
@@ -393,28 +411,96 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
     @app.post("/setup/llm", response_class=HTMLResponse)
     async def setup_llm(request: Request):
         form = await request.form()
-        provider = str(form.get("provider", "groq"))
-        base_url, model = PROVIDERS.get(provider, PROVIDERS["groq"])
-        cfg = config()
-        cfg.llm_provider = provider
-        cfg.llm_base_url = str(form.get("llm_base_url") or base_url)
-        cfg.llm_model = str(form.get("llm_model") or model)
-        cfg.llm_api_key = str(form.get("api_key", "")).strip()
-        cfg.default_city = str(form.get("default_city", "")).strip()
-        cfg.adzuna_app_id = str(form.get("adzuna_app_id", "")).strip()
-        cfg.adzuna_app_key = str(form.get("adzuna_app_key", "")).strip()
-        cfg.save(app.state.config_path)
-
-        if cfg.llm_api_key:
-            try:
-                LLMClient(cfg).complete_json("Reply with {}.", "ping")
-            except Exception as exc:
-                return render(
-                    request, "setup.html", config=cfg, providers=PROVIDERS,
-                    error=f"The provider rejected that key: {exc}", saved=0,
-                    companies=app.state.companies_path.exists(), last=app.state.last_refresh,
+        cfg = Config.load(app.state.config_path)
+        if "default_city" in form:
+            cfg.default_city = str(form.get("default_city", "")).strip()
+        if "adzuna_app_id" in form and not os.environ.get("JFINDER_ADZUNA_APP_ID"):
+            cfg.adzuna_app_id = str(form.get("adzuna_app_id", "")).strip()
+        key = str(form.get("adzuna_app_key", "")).strip()
+        if key and not os.environ.get("JFINDER_ADZUNA_APP_KEY"):
+            cfg.adzuna_app_key = key
+        requested = str(form.get("new_service", "")).strip()
+        new_id = (
+            str(form.get("custom_id", "")).strip() if requested == "custom" else requested
+        )
+        if new_id and all(s.id != new_id for s in cfg.services):
+            cfg.services.append(
+                Service(
+                    id=new_id,
+                    kind=str(form.get("custom_kind") or "openai"),
+                    base_url=str(form.get("custom_base_url") or "").strip(),
+                    selected_model=str(form.get("new_model", "")).strip(),
                 )
+            )
+        for service in cfg.services:
+            prefix = f"service_{service.id}"
+            key = form.get(f"{prefix}_api_key")
+            if key is not None and str(key).strip():
+                service.api_key = str(key).strip()
+            model = form.get(f"{prefix}_selected_model")
+            if model is not None and str(model).strip():
+                service.selected_model = str(model).strip()
+        cfg.save(app.state.config_path)
+        app.state.service_status = _status_for(cfg.active_services())
         return RedirectResponse("/setup?saved=1", status_code=303)
+
+    def _service_for(sid: str) -> Service | None:
+        entry = app.state.catalog.get(sid, {})
+        service = next((s for s in config().active_services() if s.id == sid), None)
+        if service is None:
+            if not entry:
+                return None
+            return Service(
+                id=sid, kind=entry.get("kind", "openai"), base_url=entry.get("base_url", "")
+            )
+        return replace(
+            service,
+            kind=service.kind or entry.get("kind", "openai"),
+            base_url=service.base_url or entry.get("base_url", ""),
+        )
+
+    def _status_row(sid: str) -> dict[str, str]:
+        return app.state.service_status.setdefault(
+            sid, {"key": "not checked", "model": "available", "allowance": "tokens unknown"}
+        )
+
+    @app.post("/setup/service/check")
+    async def service_check(request: Request):
+        form = await request.form()
+        sid = str(form.get("id", "")).strip()
+        service = _service_for(sid)
+        if service is not None:
+            with httpx.Client(timeout=20) as http:
+                key_state, allowance = adapter_for(service, http).check_key()
+            _status_row(sid).update(
+                {"key": key_state, "allowance": allowance or "tokens unknown"}
+            )
+        return RedirectResponse("/setup", status_code=303)
+
+    @app.post("/setup/service/refresh")
+    async def service_refresh(request: Request):
+        form = await request.form()
+        sid = str(form.get("id", "")).strip()
+        service = _service_for(sid)
+        if service is not None:
+            with httpx.Client(timeout=20) as http:
+                ids = adapter_for(service, http).list_models()
+            app.state.catalog_models[sid] = models_for(sid, ids)
+        return RedirectResponse("/setup", status_code=303)
+
+    @app.post("/setup/service/remove")
+    async def service_remove(request: Request):
+        form = await request.form()
+        sid = str(form.get("id", "")).strip()
+        cfg = Config.load(app.state.config_path)
+        cfg.services = [s for s in cfg.services if s.id != sid]
+        if not cfg.services and cfg.llm_provider == sid:
+            cfg.llm_provider = ""
+            cfg.llm_api_key = ""
+            cfg.llm_model = ""
+        cfg.save(app.state.config_path)
+        app.state.service_status.pop(sid, None)
+        return RedirectResponse("/setup", status_code=303)
 
     @app.post("/refresh")
     def start_refresh():
@@ -424,8 +510,13 @@ def create_app(db_path: Path, config_path: Path, companies_path: Path | None = N
 
         def run():
             try:
-                adapters = _build_adapters(app.state.companies_path, config())
-                app.state.last_refresh = refresh(conn, adapters, datetime.now(), client())
+                with httpx.Client(timeout=20, follow_redirects=True) as http:
+                    sources = build_sources(app.state.companies_path, config(), http)
+                    llm = client()
+                    app.state.last_refresh = refresh(conn, sources, datetime.now(), llm)
+                    router = getattr(llm, "router", None)
+                    if router is not None:
+                        app.state.service_status = router.status()
             finally:
                 app.state.refreshing = False
 

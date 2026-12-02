@@ -76,22 +76,6 @@ bad-key handling — is unmeasured.
 **Closes when:** one real Groq call parses a real posting, and the result is
 recorded.
 
-### J-013 — `GLOSSARY.md` does not exist
-`OPEN`
-
-`AGENTS.md` and `docs/agents/domain.md` both point at it.
-
-**Closes when:** the domain terms actually in use (verdict, flag, requirement,
-in_scope, borderline, unclear) are defined in one place.
-
-### J-015 — A failed source's reason is not visible in the UI
-`OPEN`
-
-`refresh()` now logs the exception, but the results page only shows
-`N sources failed`. A student cannot tell a dead board from a network blip.
-
-**Closes when:** the `runs` row carries a short reason and the page shows it.
-
 ### J-016 — No real resume PDF has been parsed
 `OPEN`
 
@@ -100,16 +84,6 @@ image-only resumes are untested; image-only is detected and refused, which is
 correct but unproven on real files.
 
 **Closes when:** a handful of real resumes are run through `/profile/resume`.
-
-### J-018 — CI has never run on GitHub
-`OPEN`
-
-`.github/workflows/ci.yml` parses and its three commands are green locally, but
-no Actions run has been observed. Until it runs, the pipeline is written code,
-not evidence.
-
-**Closes when:** a pushed commit shows `lint`, `test` and `build` all green in
-Actions, with the build artifact present.
 
 ### J-019 — The release workflow has never published an artefact
 `OPEN`
@@ -121,15 +95,27 @@ untested.
 **Closes when:** one tagged release has been published and the downloaded zip
 passes `scripts/exe_smoke.py` on a fresh copy.
 
-### J-020 — Branch protection is not enabled on `main`
-`OPEN`
+### J-020 — Branch protection on `main` is not fully verified
+`OPEN` — rule created on 2026-11-30, checkboxes not yet confirmed
 
-The gate cannot be enforced by GitHub until protection is set in the repo's
-settings. It cannot be set from this directory because `gh` is authenticated as
-the work account (`TZM-Swayam`), so commands here would target the wrong repo.
+The Branches tab shows a classic rule for `main` applying to 1 branch. What is
+still unconfirmed is that *Require a pull request before merging*, *Require
+status checks to pass before merging* (`lint`, `test`, `build`) and *Do not allow
+bypassing the above settings* are all ticked.
 
-**Closes when:** `main` requires the `lint`, `test` and `build` checks before a
-pull request can merge. Needs an admin in a browser or a personal `gh` login.
+**Closes when:** those three settings are read back from the rule's Edit page.
+Needs an admin in a browser; `gh` here is still the work account.
+
+### J-021 — `updated` is guessed and rollback cannot undo committed jobs
+`OPEN` — deferred to candidate 5 by owner decision
+
+`refresh` sets `updated = fetched - inserted` from a job-count difference, so an
+update of an existing row is not counted as an update when a new row is inserted
+in the same source. On failure, `conn.rollback()` cannot undo jobs already
+committed by earlier `insert_raw` calls in the same source.
+
+**Closes when:** counts come from the insert path itself, and a failed source
+leaves no half-written jobs.
 
 ### J-014 — UI is accepted but disliked
 `ACCEPTED` for now, at the owner's request.
@@ -140,6 +126,41 @@ touches nothing else.
 ---
 
 ## Fixed
+
+### J-022 — Settings held one provider and echoed the saved key — `FIXED` 2026-11-30
+`config.toml` now holds a service registry with a per-service key and selected
+model. Settings renders grouped free/paid pickers with paid entries disabled, a
+`saved ····last4` / `set by environment` hint and no key values. Key checks use
+metadata endpoints only; key, model and allowance lines use fixed safe labels,
+never raw exception text, bodies, URLs or key material. A `busy (429)` model
+cools down for 60 seconds, the router never falls through to a paid model, and
+exhaustion uses the exact fixed sentence in a results banner. Saving reads the
+stored config, not the env-merged view, so `JFINDER_*` keys are never written to
+disk. Requirements are reused globally by `content_hash` across all jobs while
+keeping the original `extracted_by` label.
+
+**Closes when:** verified by `tests/test_config.py`, `tests/test_model_catalog.py`,
+`tests/test_llm_adapters.py`, `tests/test_router.py`, `tests/test_store.py` and
+`tests/test_web.py`. Live-provider behaviour is still unmeasured (J-012).
+
+### J-013 — `GLOSSARY.md` did not exist — `FIXED` 2026-11-30
+Created with the terms actually in use: source, requirement, verdict, flag,
+location status, eligibility and failure reason. The agent docs no longer point
+at a missing file.
+
+### J-015 — Failed source reason was invisible — `FIXED` 2026-11-30
+Source identity is explicit data on `Source` instead of a closure `__name__`.
+`failure_reason` maps exceptions to fixed safe labels; the reason is stored in
+`runs.reason` (with a guarded upgrade for existing databases) and rendered on
+both the results and settings pages. Raw exception text and URLs are never kept.
+Evidence: `test_failed_source_reason_is_recorded`,
+`test_failed_source_reason_is_shipped_to_the_pages_without_the_key`, and the
+key-leak assertion in `tests/test_sources.py`.
+
+### J-018 — CI had never run on GitHub — `FIXED` 2026-11-30
+Owner observed two green `CI` runs for `0027bb0` and `bea0a1f` on 2026-11-28.
+The three checks (`lint`, `test`, `build`) are therefore available to branch
+protection; the runs themselves were not reproducible from this session.
 
 ### J-002 — Money regex killed whole boards — `FIXED` 2026-11-28
 `_MONEY` matched the `rs,` inside ordinary words ("others,", "hours,") and then

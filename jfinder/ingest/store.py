@@ -1,12 +1,16 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
+from collections.abc import Callable
 from datetime import datetime
 
 from jfinder.extract.llm import extract_requirements
+from jfinder.extract.rules import extract
 from jfinder.extract.skills import default_taxonomy
 from jfinder.ingest.normalize import dedupe_key, normalize_city
+from jfinder.llm.router import FreeTokensExhausted
 from jfinder.models import RawJob, Requirements
 
 # Employer-direct beats aggregator beats a hand-pasted link.
@@ -17,8 +21,24 @@ def _rank(source: str) -> int:
     return _RANK.get(source, 0)
 
 
+def _copy_requirements(conn: sqlite3.Connection, job_id: int, row: sqlite3.Row) -> None:
+    columns = [name for name in row.keys() if name != "job_id"]
+    names = ", ".join(columns)
+    marks = ", ".join("?" for _ in columns)
+    updates = ", ".join(f"{name} = excluded.{name}" for name in columns)
+    conn.execute(
+        f"insert into requirements (job_id, {names}) values (?, {marks})"
+        f" on conflict(job_id) do update set {updates}",
+        (job_id, *(row[name] for name in columns)),
+    )
+
+
 def insert_raw(
-    conn: sqlite3.Connection, raw: RawJob, now: datetime, client=None
+    conn: sqlite3.Connection,
+    raw: RawJob,
+    now: datetime,
+    client=None,
+    on_exhausted: Callable[[], None] | None = None,
 ) -> int:
     stamp = now.isoformat()
     city = normalize_city(raw.locations[0]) if raw.locations else ""
@@ -66,22 +86,41 @@ def insert_raw(
         (job_id, raw.source, raw.source_id, raw.apply_url, stamp),
     )
     # Requirements are written on every insert so no job can exist without them.
-    save_requirements(
-        conn,
-        job_id,
-        extract_requirements(f"{raw.title}\n{raw.description}", default_taxonomy(), client),
-    )
+    text = f"{raw.title}\n{raw.description}"
+    content_hash = hashlib.sha256(text.encode()).hexdigest()
+    shared = conn.execute(
+        "select * from requirements where content_hash = ? and content_hash != '' limit 1",
+        (content_hash,),
+    ).fetchone()
+    if shared is not None:
+        _copy_requirements(conn, job_id, shared)
+        rules = extract(text, {}, {})
+        conn.execute(
+            "update jobs set stipend_min = ?, stipend_max = ? where id = ?",
+            (rules.stipend_min, rules.stipend_max, job_id),
+        )
+    else:
+        try:
+            req = extract_requirements(text, default_taxonomy(), client)
+        except FreeTokensExhausted:
+            if on_exhausted is not None:
+                on_exhausted()
+            req = extract_requirements(text, default_taxonomy(), None)
+        save_requirements(conn, job_id, req, content_hash)
     conn.commit()
     return job_id
 
 
-def save_requirements(conn: sqlite3.Connection, job_id: int, req: Requirements) -> None:
+def save_requirements(
+    conn: sqlite3.Connection, job_id: int, req: Requirements, content_hash: str = ""
+) -> None:
     conn.execute(
         "insert into requirements (job_id, degree_types_json, grad_years_json, exp_years,"
-        " skills_json, extracted_by) values (?, ?, ?, ?, ?, ?)"
+        " skills_json, extracted_by, content_hash) values (?, ?, ?, ?, ?, ?, ?)"
         " on conflict(job_id) do update set degree_types_json = excluded.degree_types_json,"
         " grad_years_json = excluded.grad_years_json, exp_years = excluded.exp_years,"
-        " skills_json = excluded.skills_json, extracted_by = excluded.extracted_by",
+        " skills_json = excluded.skills_json, extracted_by = excluded.extracted_by,"
+        " content_hash = excluded.content_hash",
         (
             job_id,
             json.dumps(sorted(req.degree_types)),
@@ -89,6 +128,7 @@ def save_requirements(conn: sqlite3.Connection, job_id: int, req: Requirements) 
             req.exp_years,
             json.dumps(sorted(req.skills)),
             req.extracted_by,
+            content_hash,
         ),
     )
     conn.execute(

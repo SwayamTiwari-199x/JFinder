@@ -8,21 +8,23 @@
   </div>
 </div>
 
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% set v = values or {} %}
 <form method="post" action="/paste" class="grid-form">
   <label>Company
-    <input type="text" name="company" placeholder="Acme" required>
+    <input type="text" name="company" value="{{ v.get('company', '') }}" placeholder="Acme" required>
   </label>
   <label>Job title
-    <input type="text" name="title" placeholder="Data Science Intern" required>
+    <input type="text" name="title" value="{{ v.get('title', '') }}" placeholder="Data Science Intern" required>
   </label>
   <label>City
-    <input type="text" name="city" placeholder="Mumbai">
+    <input type="text" name="city" value="{{ v.get('city', '') }}" placeholder="Mumbai">
   </label>
   <label>Apply link
-    <input type="url" name="apply_url" placeholder="https://...">
+    <input type="url" name="apply_url" value="{{ v.get('apply_url', '') }}" placeholder="https://...">
   </label>
   <label class="wide">Posting text
-    <textarea name="description" rows="14" placeholder="Paste the whole posting, requirements included."></textarea>
+    <textarea name="description" rows="14" placeholder="Paste the whole posting, requirements included.">{{ v.get('description', '') }}</textarea>
   </label>
   <div class="wide">
     <button class="btn" type="submit">Check this job</button>

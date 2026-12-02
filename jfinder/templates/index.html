@@ -20,6 +20,14 @@
 <p class="note">
   Last refresh: {{ last.fetched }} postings fetched, {{ last.inserted }} new, {{ last.errors }} sources failed.
 </p>
+{% if last.exhausted %}
+<p class="error">Free tokens have run out. JFinder did not switch to a paid model. Add another free key or try again later.</p>
+{% endif %}
+{% if last.failures %}
+<p class="note">
+  Failed sources: {% for name, reason in last.failures %}{{ name }} — {{ reason }}{% if not loop.last %}; {% endif %}{% endfor %}
+</p>
+{% endif %}
 {% endif %}
 
 <section>

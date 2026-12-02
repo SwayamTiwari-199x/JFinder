@@ -2,11 +2,6 @@ from __future__ import annotations
 
 import html
 import re
-from typing import Callable
-
-from jfinder.models import RawJob
-
-Adapter = Callable[[], list[RawJob]]
 
 _TAG = re.compile(r"<[^>]+>")
 

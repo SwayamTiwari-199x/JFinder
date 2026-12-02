@@ -1,0 +1,45 @@
+# Bundled model IDs and preferences. No prices are fetched or stored.
+
+[groq]
+label = "Groq"
+kind = "openai"
+base_url = "https://api.groq.com/openai/v1"
+models_path = "/models"
+key_check_path = "/models"
+models = [
+  { id = "openai/gpt-oss-20b", label = "openai/gpt-oss-20b", free = true, rank = 1 },
+]
+
+[gemini]
+label = "Google Gemini"
+kind = "openai"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
+models_path = "/models"
+key_check_path = "/models"
+models = [
+  { id = "gemini-2.0-flash", label = "gemini-2.0-flash", free = true, rank = 1 },
+]
+
+[openrouter]
+label = "OpenRouter"
+kind = "openai"
+base_url = "https://openrouter.ai/api/v1"
+models_path = "/models/user"
+key_check_path = "/key"
+models = []
+
+[anthropic]
+label = "Anthropic"
+kind = "anthropic"
+base_url = "https://api.anthropic.com"
+models_path = "/v1/models"
+key_check_path = "/v1/models"
+models = []
+
+[custom]
+label = "Custom"
+kind = "openai"
+base_url = ""
+models_path = "/models"
+key_check_path = "/models"
+models = []
